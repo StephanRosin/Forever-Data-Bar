@@ -35,6 +35,7 @@ local CFG = {
     REST_ALPHA = 0.35,
     EDGE_ALPHA = 0.7,
     SEGMENT_GAP = { 0, 0, 0, 0.85 },
+    BAR_TILE = 128,         -- px one repeat of a theme's bar texture covers (the old look on the bar)
     MEDIA = "Interface\\AddOns\\ForeverDataBar\\Media\\",
     PHIAL_GLASS = { 0.09, 0.085, 0.12 },
     PHIAL_RIM = { 0.48, 0.42, 0.25, 1 },
@@ -319,7 +320,7 @@ local function PaintLine(line, design, colour, share, rested, segments)
         line.fill:SetVertexColor(colour[1], colour[2], colour[3], 1)
     elseif design.bar then
         line.track:SetColorTexture(1, 1, 1, CFG.TRACK[1])
-        line.fill:SetTexture(design.bar)
+        line.fill:SetTexture(design.bar, "REPEAT", "CLAMP")
         line.fill:SetVertexColor(colour[1], colour[2], colour[3], 1)
     else
         line.track:SetColorTexture(1, 1, 1, CFG.TRACK[1])
@@ -327,6 +328,12 @@ local function PaintLine(line, design, colour, share, rested, segments)
         line.fill:SetVertexColor(1, 1, 1, 1)
     end
     SetPart(line.fill, line, 0, share)
+    -- A theme's bar repeats at a fixed size from the line's start: stretched
+    -- over the fill, a short fill squeezed its segments together (Pitwall's
+    -- gaps vanished, Console's differed from bar to bar).
+    local tiled = design.bar and not design.phial
+    local fillW = math.max(0, math.min(1, share)) * line.width
+    line.fill:SetTexCoord(0, tiled and fillW / CFG.BAR_TILE or 1, 0, 1)
     line.bubbles:SetShown(design.phial and share > 0 or false)
     ShowPhial(line, design, design.phial or false)
     line.rest:SetColorTexture(colour[1], colour[2], colour[3], CFG.REST_ALPHA)
