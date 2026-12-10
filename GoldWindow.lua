@@ -119,10 +119,14 @@ local function ApplyFonts()
     -- A wide display font (Goblin's Bungee) a point or so smaller: headings stay on their card.
     local d = size + (ns.Themes.Spec(ns.Themes.Current()).displaySizeAdd or 0)
     local fonts = { title = { display, d + TITLE_SIZE_ADD }, head = { display, d }, big = { display, d + BIG_SIZE_ADD } }
+    -- Classic 2.0: title and headings in gold, muted text in its own grey.
+    local spec = ns.Themes.Spec(ns.Themes.Current())
     for _, t in ipairs(texts) do
         local f = fonts[t.role] or { path, size }
         ns.DataBar.SetFont(t.fs, f[1], f[2], t.role == "flag" and "" or outline)
-        if t.role == "muted" then Paint(t.fs, colour, MUTED_ALPHA)
+        if spec.headColor and (t.role == "title" or t.role == "head") then Paint(t.fs, spec.headColor)
+        elseif t.role == "muted" and spec.mutedColor then Paint(t.fs, spec.mutedColor)
+        elseif t.role == "muted" then Paint(t.fs, colour, MUTED_ALPHA)
         elseif t.role ~= "value" and t.role ~= "flag" then Paint(t.fs, colour) end
     end
 end

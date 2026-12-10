@@ -128,6 +128,16 @@ Themes.SPECS = Lib.Specs({
         art = { rimSize = 1, frameSize = 3, windowFrameSize = 7, corners = ALL, shadow = 6, shadowAlpha = 0.6,
             bar = "TechBar", track = 4, band = { height = 5 }, windowOrnament = 11 },
     },
+    -- Classic 2.0: the gold options windows' look. Slate in a band of hammered
+    -- gold with gold corner brackets, light text in Friz; on a window the
+    -- title on the slate band, stretched over the whole title bar, headings
+    -- and title in gold (headColor), muted text in its own grey (mutedColor).
+    CLASSIC2 = {
+        headColor = { 1, 0.82, 0 }, mutedColor = { 0.82, 0.8, 0.76 },
+        look = look({ 0.96, 0.93, 0.86 }, { 1, 0.82, 0 }, { 0, 0, 0 }, 0),
+        art = { rimSize = 1, frameSize = 3, windowFrameSize = 7, corners = ALL, shadow = 6, shadowAlpha = 0.6,
+            bar = "Classic2Bar", track = 4, band = {}, windowOrnament = 15 },
+    },
 }, true) -- the HD themes too, each from its base theme's part here
 -- Glass HD is there to show its glass: the dark fill over it at 60 % (Glass: 90 %).
 Themes.SPECS.GLASS_HD.look.dataBarAlpha = 60

@@ -429,6 +429,19 @@ return function(ns, M, check)
         .. " " .. tostring(f.titleBar.banner:GetHorizTile()), "GoblinHazard 5 true")
     check("goblin: no banner ends", f.titleBar.ends[1]:IsShown(), false)
     check("goblin: title at the window's inset", select(4, f.title:GetPoint("LEFT")), 12)
+    -- Classic 2.0: the slate title band stretched over the whole title bar,
+    -- the title on it in gold; the gold frame and larger brackets.
+    ns.Themes.Switch("CLASSIC2")
+    check("classic 2.0: gold frame, 7 wide", file(f.frames[2]) .. " " .. select(4, f.frames[1]:GetPoint("TOPLEFT")),
+        "Classic2Frame -7")
+    check("classic 2.0: gold brackets, 15", file(f.corners[1]) .. " " .. f.corners[1]._w, "Classic2Corner 15")
+    check("classic 2.0: title band as high as the title, stretched", file(f.titleBar.banner) .. " "
+        .. f.titleBar.banner:GetHeight() .. " " .. tostring(f.titleBar.banner:GetHorizTile()),
+        "Classic2Banner " .. f.titleBar:GetHeight() .. " false")
+    check("classic 2.0: no banner ends", f.titleBar.ends[1]:IsShown(), false)
+    check("classic 2.0: title at the window's inset", select(4, f.title:GetPoint("LEFT")), 12)
+    check("classic 2.0: title in gold", table.concat(f.title._textColor, ",", 1, 3), "1,0.82,0")
+    check("classic 2.0: body text light", f.tabs[1].text._textColor[1] > 0.9, true)
     ns.Themes.Switch("PITWALL")
     check("pitwall after them: no frame, no banner", tostring(f.frames[1]:IsShown()) .. tostring(f.corners[1]:IsShown())
         .. tostring(f.titleBar.banner:IsShown()) .. tostring(f.titleBar.ends[1]:IsShown()), "falsefalsefalsefalse")

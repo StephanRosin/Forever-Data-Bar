@@ -19,7 +19,8 @@ return function(ns, M, check, ROOT)
         for _, file in ipairs({ art.back, art.bar, art.ornament, art.wedge }) do
             check("theme " .. id .. ": " .. file .. " shipped", exists("Libs/LibForeverThemes/Media/Themes/" .. file .. ".tga"), true)
         end
-        if spec.font then check("theme " .. id .. ": its font known", ns.Media.FontPath(spec.font) ~= ns.Media.DEFAULT_FONT, true) end
+        -- Friz Quadrata (Classic 2.0) is the client's default font itself.
+        if spec.font and spec.font ~= "Friz Quadrata" then check("theme " .. id .. ": its font known", ns.Media.FontPath(spec.font) ~= ns.Media.DEFAULT_FONT, true) end
     end
 
     -- The player's own (Classic) bar.
@@ -319,7 +320,7 @@ return function(ns, M, check, ROOT)
     local RINGS = { WOOD = "0.906,0.702,0.161,1", TECH = "0.25,0.88,0.94,0.9", PARCHMENT = "0.29,0.2,0.12,1",
         RUNESTONE = "0.1,0.1,0.12,1", GLASS = "0.07,0.06,0.05,1", COMIC = "0.07,0.07,0.07,1",
         FROST = "0.86,0.96,1,0.8", PIXEL = "1,0.95,0.91,1", SWISS = "0.949,0.949,0.949,1",
-        PITWALL = "0.043,0.047,0.055,1", GOBLIN = "0.23,0.11,0.05,1" }
+        PITWALL = "0.043,0.047,0.055,1", GOBLIN = "0.23,0.11,0.05,1", CLASSIC2 = "0.55,0.4,0.16,1" }
     local OWN_RING = { CONSOLE = { MINT = "0.306,0.929,0.69,1", AMBER = "1,0.69,0,1", PHOSPHOR = "0.224,1,0.078,1",
         VIOLET = "0.627,0.471,1,1" }, PIXEL = { HANDHELD = "0.784,0.941,0.439,1" } }
     for _, id in ipairs(LibForeverThemes.SpecIds(Themes.SPECS)) do
@@ -337,7 +338,7 @@ return function(ns, M, check, ROOT)
     -- HD: each theme on its base's part, in every colour its own backdrop, untinted.
     check("HD: offered after the others", table.concat(LibForeverThemes.SpecIds(Themes.SPECS), " ", 13, 19),
         "WOOD_HD TECH_HD PARCHMENT_HD RUNESTONE_HD GLASS_HD COMIC_HD FROST_HD")
-    check("framed: after them", table.concat(LibForeverThemes.SpecIds(Themes.SPECS), " ", 20), "GOBLIN")
+    check("framed: after them", table.concat(LibForeverThemes.SpecIds(Themes.SPECS), " ", 20), "GOBLIN CLASSIC2")
     check("glass HD: lighter fill to show the glass", Themes.SPECS.GLASS_HD.look.dataBarAlpha .. "/"
         .. Themes.SPECS.GLASS.look.dataBarAlpha, "60/90")
     for _, id in ipairs(LibForeverThemes.SpecIds(Themes.SPECS)) do
@@ -585,6 +586,20 @@ return function(ns, M, check, ROOT)
     check("goblin: the rim inside the frame", select(5, f.themeRim:GetPoint("BOTTOMLEFT")), 3)
     check("goblin: rivets", file(f.themeOrnaments[1]), "Rivet")
     check("goblin: light text, outlined", S("dataBarFontOutline"), "OUTLINE")
+    -- Classic 2.0: Goblin's geometry in hammered gold, slate, gold brackets, Friz.
+    Themes.Switch("CLASSIC2")
+    check("classic 2.0: fonts", S("dataBarFont"), "Friz Quadrata")
+    check("classic 2.0: slate backdrop, untinted", file(f.themeBack) .. " " .. table.concat(f.themeBack._vertex, ","),
+        "Classic2Back 1,1,1,1")
+    check("classic 2.0: no fill over the slate", S("dataBarAlpha"), 0)
+    check("classic 2.0: gold frame along the inner edge, 3 wide", f.themeFrame:IsShown() and file(f.themeFrame) .. " "
+        .. f.themeFrame:GetHeight(), "Classic2Frame 3")
+    check("classic 2.0: the 1 px rim inside the frame", select(5, f.themeRim:GetPoint("BOTTOMLEFT")) .. " "
+        .. f.themeRim:GetHeight(), "3 1")
+    check("classic 2.0: gold corners, all four", file(f.themeOrnaments[1]) .. " " .. tostring(f.themeOrnaments[4]:IsShown()),
+        "Classic2Corner true")
+    check("classic 2.0: light text", table.concat(S("dataBarFontColor"), ","), "0.96,0.93,0.86")
+    check("classic 2.0: its bar texture", Themes.Spec("CLASSIC2").art.bar, "Classic2Bar")
     Themes.Switch("SWISS")
     check("swiss after them: no frame, the rim at the edge", tostring(f.themeFrame:IsShown()) .. " "
         .. select(5, f.themeRim:GetPoint("BOTTOMLEFT")), "false 0")
