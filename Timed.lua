@@ -65,35 +65,24 @@ function Timed.Can(e)
 end
 
 -- When each entry is ready again (server time), from the last reading the game answered:
--- in combat and under Forever's addon restrictions (a battleground is one: PvPMatch)
--- cooldowns come secret or empty, which read as "ready".
+-- in combat and in a battleground cooldowns come secret or empty, which read as "ready".
 local function ends()
     local char = ns.CharDB()
     char.timedUntil = char.timedUntil or {}
     return char.timedUntil
 end
 
-function Timed.Readable()
-    if InCombatLockdown() then return false end
-    local R, types = C_RestrictedActions, Enum and Enum.AddOnRestrictionType
-    if R and R.IsAddOnRestrictionActive and types then
-        -- Chat only hides chat; the others (combat, encounter, keystone, PvP match, map) hide cooldowns.
-        for name, t in pairs(types) do
-            if name ~= "Chat" and R.IsAddOnRestrictionActive(t) then return false end
-        end
-    end
-    return true
-end
-
--- Seconds left by read() while readable, kept under key; else the kept end counting down (nil: none).
+-- Seconds left by read() out of combat, kept under key; else the kept end counting down (nil: none).
+-- "Ready" never cuts a running end short: these cooldowns do not end early, an empty answer is a lie.
 function Timed.Kept(key, read)
     local now = GetServerTime()
-    local left = Timed.Readable() and read() or nil
+    local left = not InCombatLockdown() and read() or nil
+    local t = ends()[key]
+    if left == 0 and t and t > now then left = nil end
     if left then
         ends()[key] = now + left
         return left
     end
-    local t = ends()[key]
     return t and math.max(0, t - now) or nil
 end
 

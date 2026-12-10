@@ -790,6 +790,7 @@ do
     cds[17187] = { startTime = M.state.time - 10, duration = 100 }
     check("time left", T.For("ALCHEMY")[1].left, 90)
     cds[17187] = { startTime = M.state.time, duration = 1.5 }
+    ForeverDataBarChar.timedUntil = nil   -- a fresh character: nothing kept that the GCD could not end
     check("global cooldown counts as ready", T.For("ALCHEMY")[1].left, 0)
     T.Learn(18560)
     check("seen in the window counts", T.For("TAILORING")[1].name, "Spell 18560")
@@ -820,14 +821,13 @@ do
     check("in combat: the kept end counts down", T.EntryLeft(T.LIST[2]), 60)
     check("in combat: no recipe opened", T.Open(T.LIST[2]), false)
     M.state.combat = nil
-    -- A battleground (Forever's PvPMatch restriction): out of combat, still empty.
-    Enum.AddOnRestrictionType = { Combat = 0, PvPMatch = 3 }
-    C_RestrictedActions = { IsAddOnRestrictionActive = function(t) return t == 3 end }
+    -- A battleground: out of combat, still empty.
     check("battleground: the kept end, not ready", T.EntryLeft(T.LIST[2]), 60)
     local hearthLeft = ns.Hearth.Left()
     C_Container.GetItemCooldown = function() return 0, 0 end
     check("battleground: hearthstone keeps its end", ns.Hearth.Left(), hearthLeft)
-    C_RestrictedActions, Enum.AddOnRestrictionType = nil, nil
+    M.state.serverTime = M.state.serverTime + 3 * 86400
+    check("once the kept end is past, ready is believed", ns.Hearth.Left(), 0)
     cds[17187] = { startTime = M.state.time - 10, duration = 100 }
     local opened
     C_TradeSkillUI = C_TradeSkillUI or {}
