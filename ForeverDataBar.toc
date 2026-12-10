@@ -37,6 +37,7 @@ DataBar.lua
 Clock.lua
 GoldWindow.lua
 Micro.lua
+Options\GoldArt.lua
 Options\Style.lua
 Options\Widgets.lua
 Options\Window.lua

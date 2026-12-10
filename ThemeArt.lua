@@ -314,6 +314,8 @@ end
 -- Cards on a window: the options' panel under Classic; dark on Swiss and
 -- Pitwall's black as in every Forever addon; a light shade elsewhere.
 local CARD_SOLID, CARD_SHADE = { 0, 0, 0, 0.85 }, { 0, 0, 0, 0.3 }
+-- Classic's black rim; the options window's border colour is gold now.
+local CLASSIC_RIM = { 0, 0, 0, 1 }
 function ThemeArt.CardColour()
     local art = ns.Themes.Spec(S("theme")).art
     if not art then return ns.Style.COLORS.panel end
@@ -326,7 +328,7 @@ function ThemeArt.StyleWindow(frame, titleBar)
         local Style = ns.Style.COLORS
         frame.themeBack:Hide()
         frame.bodyFill:SetColorTexture(unpack(Style.bg))
-        paintRims(frame.rims, frame, Style.border, 1)
+        paintRims(frame.rims, frame, CLASSIC_RIM, 1)
         titleBar.fill:SetColorTexture(unpack(Style.panel))
         titleBar.fill:Show()
         titleBar.wedge:Hide()
