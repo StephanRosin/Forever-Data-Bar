@@ -64,12 +64,37 @@ function Timed.Can(e)
     for _, id in ipairs(e.spells) do if knows(id) then return id end end
 end
 
--- When each entry is ready again (server time), from the last reading out of combat:
--- in combat Forever answers cooldowns secret or empty, which read as "ready".
+-- When each entry is ready again (server time), from the last reading the game answered:
+-- in combat and under Forever's addon restrictions (a battleground is one: PvPMatch)
+-- cooldowns come secret or empty, which read as "ready".
 local function ends()
     local char = ns.CharDB()
     char.timedUntil = char.timedUntil or {}
     return char.timedUntil
+end
+
+function Timed.Readable()
+    if InCombatLockdown() then return false end
+    local R, types = C_RestrictedActions, Enum and Enum.AddOnRestrictionType
+    if R and R.IsAddOnRestrictionActive and types then
+        -- Chat only hides chat; the others (combat, encounter, keystone, PvP match, map) hide cooldowns.
+        for name, t in pairs(types) do
+            if name ~= "Chat" and R.IsAddOnRestrictionActive(t) then return false end
+        end
+    end
+    return true
+end
+
+-- Seconds left by read() while readable, kept under key; else the kept end counting down (nil: none).
+function Timed.Kept(key, read)
+    local now = GetServerTime()
+    local left = Timed.Readable() and read() or nil
+    if left then
+        ends()[key] = now + left
+        return left
+    end
+    local t = ends()[key]
+    return t and math.max(0, t - now) or nil
 end
 
 local function read(e)
@@ -79,17 +104,8 @@ local function read(e)
     return Timed.Left(cd.startTime, cd.duration)
 end
 
--- Seconds left on an entry it can make (0: ready; nil: never read out of combat).
-function Timed.EntryLeft(e)
-    local now = GetServerTime()
-    local left = not InCombatLockdown() and read(e) or nil
-    if left then
-        ends()[e.key] = now + left
-        return left
-    end
-    local t = ends()[e.key]
-    return t and math.max(0, t - now) or nil
-end
+-- Seconds left on an entry it can make (0: ready; nil: never read).
+function Timed.EntryLeft(e) return Timed.Kept(e.key, function() return read(e) end) end
 
 -- Opens its profession on the recipe (as Blizzard's recipe tracker does); not the salt shaker, not in combat.
 function Timed.Open(e)

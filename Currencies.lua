@@ -117,12 +117,15 @@ Hearth.ITEM = 6948
 -- The global cooldown shows on items too (at most 1.5 s); the stone's runs an hour.
 local GCD_MAX = 2
 
-function Hearth.Left()
+local function readHearth()
     if not (C_Container and C_Container.GetItemCooldown) then return 0 end
     local ok, start, duration = pcall(C_Container.GetItemCooldown, Hearth.ITEM)
     if not ok or not start or not duration or duration <= GCD_MAX then return 0 end
     return math.max(0, start + duration - GetTime())
 end
+
+-- Kept like the timed crafts: in a battleground or combat the game answers "no cooldown".
+function Hearth.Left() return ns.Timed.Kept("HEARTH", readHearth) or 0 end
 
 function Hearth.Owned()
     return C_Item and C_Item.GetItemCount and (C_Item.GetItemCount(Hearth.ITEM) or 0) > 0 or false

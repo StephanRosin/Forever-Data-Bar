@@ -820,6 +820,15 @@ do
     check("in combat: the kept end counts down", T.EntryLeft(T.LIST[2]), 60)
     check("in combat: no recipe opened", T.Open(T.LIST[2]), false)
     M.state.combat = nil
+    -- A battleground (Forever's PvPMatch restriction): out of combat, still empty.
+    Enum.AddOnRestrictionType = { Combat = 0, PvPMatch = 3 }
+    C_RestrictedActions = { IsAddOnRestrictionActive = function(t) return t == 3 end }
+    check("battleground: the kept end, not ready", T.EntryLeft(T.LIST[2]), 60)
+    local hearthLeft = ns.Hearth.Left()
+    C_Container.GetItemCooldown = function() return 0, 0 end
+    check("battleground: hearthstone keeps its end", ns.Hearth.Left(), hearthLeft)
+    C_RestrictedActions, Enum.AddOnRestrictionType = nil, nil
+    cds[17187] = { startTime = M.state.time - 10, duration = 100 }
     local opened
     C_TradeSkillUI = C_TradeSkillUI or {}
     C_TradeSkillUI.OpenRecipe = function(id) opened = id end
