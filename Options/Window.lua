@@ -268,6 +268,10 @@ local HEADER_KEYWORDS = {
     { "BAR", "IconBars" },
     { "MAP", "IconMap" },
     { "XP", "IconLevel" },
+    -- Later additions: only headers nothing above matches (no icon while an addon lacks the art).
+    { "DETAIL", "IconBreakdown" },
+    { "_AGE", "IconCastbar" },
+    { "COPY", "IconCopy" },
 }
 
 local function headerIcon(page, opt)
@@ -362,7 +366,7 @@ end
 -- show, since skills are learned and unlearned.
 local function buildSkillPage(page)
     local stack = newStack(page)
-    local header = Widgets.Header(page, L.OPT_PROFESSIONS)
+    local header = Widgets.Header(page, L.OPT_PROFESSIONS, "IconProfessions")
     header.isSection = true
     stack.add(header)
     local hint = hintRow(page, { label = "OPT_PROFESSIONS_HINT", height = 40 })
