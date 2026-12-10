@@ -193,6 +193,9 @@ function ThemeArt.BuildWindow(frame, titleBar)
     titleBar.banner = titleBar:CreateTexture(nil, "BACKGROUND", nil, 1)
     titleBar.ends = {}
     for i = 1, 2 do titleBar.ends[i] = titleBar:CreateTexture(nil, "BACKGROUND", nil, 1) end
+    -- Classic 2.0's filigree: over the fill, under the rims and every page.
+    frame.watermark = frame:CreateTexture(nil, "BORDER", nil, 0)
+    frame.watermark:Hide()
     frame.frames, frame.corners = {}, {}
     for i = 1, 4 do frame.frames[i] = frame:CreateTexture(nil, "OVERLAY", nil, 6) end
     for i = 1, 4 do frame.corners[i] = frame:CreateTexture(nil, "OVERLAY", nil, 7) end
@@ -234,7 +237,7 @@ local function paintWindowFrame(frame, art)
         piece:ClearAllPoints()
         piece:SetPoint(point, frame, point, dx, dy)
         piece:SetSize(art.windowOrnament, art.windowOrnament)
-        piece:SetTexture(Lib.Texture(art.ornament))
+        piece:SetTexture(Lib.Texture(art.windowCorner or art.ornament))
         piece:SetTexCoord(unpack(MIRROR[point]))
         piece:SetVertexColor(c[1], c[2], c[3], c[4])
     end
@@ -322,6 +325,23 @@ function ThemeArt.CardColour()
     return art.strip and CARD_SOLID or CARD_SHADE
 end
 
+-- The theme's faint filigree low in the window (art.watermark), where the
+-- page shown leaves room (frame.themeWatermark: GoldWindow's list pages).
+function ThemeArt.PaintWatermark(frame)
+    local art = ns.Themes.Spec(S("theme")).art
+    local id = Lib.THEMES[S("theme")]
+    local mark = art and art.watermark and frame.themeWatermark and id and id.watermark
+    frame.watermark:SetShown(mark ~= nil and mark ~= false)
+    if not mark then return end
+    local size = math.min(frame:GetWidth() * 0.7, 180)
+    frame.watermark:ClearAllPoints()
+    frame.watermark:SetPoint("BOTTOM", frame, "BOTTOM", 0, 24)
+    frame.watermark:SetSize(size, size)
+    frame.watermark:SetTexture(Lib.Texture(mark))
+    frame.watermark:SetVertexColor(1, 1, 1, 1)
+    frame.watermark:SetAlpha(id.watermarkAlpha or 1)
+end
+
 function ThemeArt.StyleWindow(frame, titleBar)
     local art = ns.Themes.Spec(S("theme")).art
     if not art then
@@ -334,6 +354,7 @@ function ThemeArt.StyleWindow(frame, titleBar)
         titleBar.wedge:Hide()
         paintBanner(titleBar, {})
         paintWindowFrame(frame, {})
+        ThemeArt.PaintWatermark(frame)
         return
     end
     paintBack(frame.themeBack, art)
@@ -345,4 +366,5 @@ function ThemeArt.StyleWindow(frame, titleBar)
     paintWedge(titleBar.wedge, titleBar, art, titleBar:GetHeight())
     paintBanner(titleBar, art)
     paintWindowFrame(frame, art)
+    ThemeArt.PaintWatermark(frame)
 end

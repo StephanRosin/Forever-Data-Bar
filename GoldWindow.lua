@@ -1203,6 +1203,9 @@ end
 function Window.ShowTab(id)
     Stored().tab = Valid(Window.TABS, id, DEFAULT_TAB)
     for tab, page in pairs(frame.pages) do page:SetShown(tab == Window.Tab()) end
+    -- Room for the filigree only below the lists; the charts fill their pages.
+    frame.themeWatermark = Window.Tab() == "FLOW" or Window.Tab() == "ITEMS"
+    ns.ThemeArt.PaintWatermark(frame)
     Window.Fill()
 end
 

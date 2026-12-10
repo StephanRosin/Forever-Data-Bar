@@ -434,7 +434,17 @@ return function(ns, M, check)
     ns.Themes.Switch("CLASSIC2")
     check("classic 2.0: gold frame, 7 wide", file(f.frames[2]) .. " " .. select(4, f.frames[1]:GetPoint("TOPLEFT")),
         "Classic2Frame -7")
-    check("classic 2.0: gold brackets, 15", file(f.corners[1]) .. " " .. f.corners[1]._w, "Classic2Corner 15")
+    check("classic 2.0: the window's large corners, 25", file(f.corners[1]) .. " " .. f.corners[1]._w,
+        "Classic2CornerLarge 25")
+    check("classic 2.0: large corners untinted", table.concat(f.corners[4]._vertex, ","), "1,1,1,1")
+    -- The filigree low on the list pages only, faint; the charts fill theirs.
+    local tab = W.Tab()
+    for _, t in ipairs({ { "OVERVIEW", false }, { "HISTORY", false }, { "FLOW", true }, { "ITEMS", true } }) do
+        W.ShowTab(t[1])
+        check("classic 2.0: filigree on " .. t[1], f.watermark:IsShown(), t[2])
+    end
+    check("classic 2.0: filigree faint, 180 wide at most", file(f.watermark) .. " " .. f.watermark:GetAlpha() .. " "
+        .. f.watermark._w, "Classic2Watermark 0.35 180")
     check("classic 2.0: title band as high as the title, stretched", file(f.titleBar.banner) .. " "
         .. f.titleBar.banner:GetHeight() .. " " .. tostring(f.titleBar.banner:GetHorizTile()),
         "Classic2Banner " .. f.titleBar:GetHeight() .. " false")
@@ -442,7 +452,12 @@ return function(ns, M, check)
     check("classic 2.0: title at the window's inset", select(4, f.title:GetPoint("LEFT")), 12)
     check("classic 2.0: title in gold", table.concat(f.title._textColor, ",", 1, 3), "1,0.82,0")
     check("classic 2.0: body text light", f.tabs[1].text._textColor[1] > 0.9, true)
+    ns.Themes.Switch("GOBLIN")
+    check("goblin after it: rivets at 11, no filigree", file(f.corners[1]) .. " " .. f.corners[1]._w .. " "
+        .. tostring(f.watermark:IsShown()), "Rivet 11 false")
     ns.Themes.Switch("PITWALL")
+    check("pitwall after them: no filigree", f.watermark:IsShown(), false)
+    W.ShowTab(tab)
     check("pitwall after them: no frame, no banner", tostring(f.frames[1]:IsShown()) .. tostring(f.corners[1]:IsShown())
         .. tostring(f.titleBar.banner:IsShown()) .. tostring(f.titleBar.ends[1]:IsShown()), "falsefalsefalsefalse")
     ns.Themes.Switch("CLASSIC")

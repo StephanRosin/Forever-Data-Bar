@@ -136,7 +136,10 @@ Themes.SPECS = Lib.Specs({
         headColor = { 1, 0.82, 0 }, mutedColor = { 0.82, 0.8, 0.76 },
         look = look({ 0.96, 0.93, 0.86 }, { 1, 0.82, 0 }, { 0, 0, 0 }, 0),
         art = { rimSize = 1, frameSize = 3, windowFrameSize = 7, corners = ALL, shadow = 6, shadowAlpha = 0.6,
-            bar = "Classic2Bar", track = 4, band = {}, windowOrnament = 15 },
+            bar = "Classic2Bar", track = 4, band = {},
+            -- The gold window's own large corners (arms as wide as its 7 px frame:
+            -- 7 / ornamentLargeArm = 25) and the faint filigree on its list pages.
+            windowCorner = Lib.THEMES.CLASSIC2.ornamentLarge, windowOrnament = 25, watermark = true },
     },
 }, true) -- the HD themes too, each from its base theme's part here
 -- Glass HD is there to show its glass: the dark fill over it at 60 % (Glass: 90 %).
