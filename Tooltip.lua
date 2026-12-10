@@ -86,6 +86,11 @@ function Own:AddDoubleLine(left, right, lr, lg, lb, rr, rg, rb)
     local row = Row(self, self.count)
     row.left:SetText(left or "")
     row.left:SetTextColor(InTheme(lr, lg, lb))
+    -- The title line in the theme's heading colour (Classic 2.0's gold), where it asked for plain text.
+    local head = ns.Themes.Spec(ns.Themes.Current()).headColor
+    if head and self.count == 1 and (lr == nil or (lr == lg and lg == lb and lr >= GREY_FROM)) then
+        row.left:SetTextColor(head[1], head[2], head[3], 1)
+    end
     row.left:Show()
     row.right:SetText(right or "")
     row.right:SetTextColor(InTheme(rr, rg, rb))

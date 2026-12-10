@@ -929,6 +929,20 @@ do
     _G.issecretvalue = nil
     Tooltip.HideFor(owner)
     check("hidden on leave", own:IsShown(), false)
+    -- Classic 2.0: the title line in gold, a coloured first line as it is.
+    Themes.Switch("CLASSIC2")
+    ns.Tip:SetOwner(owner, "ANCHOR_BOTTOMLEFT")
+    ns.Tip:AddLine("Head", 1, 1, 1)
+    ns.Tip:AddLine("Body", 1, 1, 1)
+    ns.Tip:Show()
+    check("classic 2.0: title line in gold", table.concat(own.rows[1].left._textColor, ",", 1, 3), "1,0.82,0")
+    check("classic 2.0: body in its light text", own.rows[2].left._textColor[1], 0.96)
+    ns.Tip:SetOwner(owner, "ANCHOR_BOTTOMLEFT")
+    ns.Tip:AddLine("Item", 0.64, 0.21, 0.93)
+    ns.Tip:Show()
+    check("classic 2.0: a coloured first line keeps its colour", own.rows[1].left._textColor[1], 0.64)
+    Tooltip.HideFor(owner)
+    Themes.Switch("PITWALL")
     -- The gold tooltip's curve: over blank lines of our tooltip.
     ForeverDataBarChar.goldDays = ForeverDataBarChar.goldDays or {}
     ForeverDataBarChar.goldDays[ns.Gold.DayKey(ns.Gold.Now(), 1)] = { gained = 0, spent = 0, close = 1, inc = {}, out = {} }
