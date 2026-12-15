@@ -780,6 +780,7 @@ DataBar.STATS = {
     -- Crafts with a long cooldown this character can make (Timed.lua): each in its game icon, ready or the time left.
     TIMED = {
         slots = ns.Timed.LIST,
+        slotGap = "dataBarTimedGap",
         slotOn = function(e) return ns.Timed.Can(e) ~= nil end,
         slotIcon = ns.Timed.Icon,
         slotText = function(e) return ns.Timed.Text(ns.Timed.EntryLeft(e)), true end,
@@ -880,6 +881,7 @@ local function FillSlots(g, def, colour)
     local tint = own and ns.Themes.IconColor() or WHITE
     -- Own icons sit as far from their text as the other parts' do.
     local gap = own and CFG.ICON_GAP or CHAR_ICON_GAP
+    local between = def.slotGap and S(def.slotGap) or CHAR_GAP
     for i, item in ipairs(def.slots) do
         local slot, on = g.slots[i], def.slotOn(item)
         slot.icon:SetShown(on)
@@ -897,16 +899,16 @@ local function FillSlots(g, def, colour)
             slot.icon:SetPoint("LEFT", g, "LEFT", x, 0)
             local text, readable = def.slotText(item)
             if readable then plain[#plain + 1] = text end
-            slot.width = Measure(g.measure, readable and text or def.slotSample(item), readable and nil or slot.width)
+            slot.width = Measure(g.measure, readable and text or def.slotSample(item), not readable and slot.width or nil)
             slot.from, slot.to = x, x + size + gap + slot.width   -- for a click on one slot
             slot.text:SetText(text)
             local c = def.slotColour and def.slotColour(item) or colour
             slot.text:SetTextColor(c[1], c[2], c[3])
-            x = x + size + gap + slot.width + CHAR_GAP
+            x = x + size + gap + slot.width + between
         end
     end
     g.plain = table.concat(plain, " ")
-    return math.max(0, x - CHAR_GAP)
+    return math.max(0, x - between)
 end
 
 -- The shown slot under the cursor of a part with slots: its index and item, else nil.

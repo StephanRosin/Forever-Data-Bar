@@ -310,6 +310,7 @@ L.OPT_DATABAR_SKILLUPS = "Afficher les recettes qui donnent des points (« +3 »
 L.OPT_DATABAR_SKILLUPS_HINT = "Le jeu ne donne les recettes d'un métier que fenêtre ouverte : ouvrez chaque métier une fois."
 L.OPT_DATABAR_XP_WIDTH = "Largeur de la ligne"
 L.OPT_DATABAR_ENTRY_WIDTH = "Largeur de chaque ligne"
+L.OPT_DATABAR_TIMED_GAP = "Espace entre les temps"
 
 -- Themes (Themes.lua)
 L.OPT_THEME = "Thème (bêta)"

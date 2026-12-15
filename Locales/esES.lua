@@ -311,6 +311,7 @@ L.OPT_DATABAR_SKILLUPS = "Mostrar recetas que dan puntos de habilidad («+3»)"
 L.OPT_DATABAR_SKILLUPS_HINT = "El juego solo da las recetas de una profesión con su ventana abierta: abre cada profesión una vez."
 L.OPT_DATABAR_XP_WIDTH = "Ancho de la línea"
 L.OPT_DATABAR_ENTRY_WIDTH = "Ancho de cada línea"
+L.OPT_DATABAR_TIMED_GAP = "Espacio entre los tiempos"
 
 -- Themes (Themes.lua)
 L.OPT_THEME = "Tema (beta)"

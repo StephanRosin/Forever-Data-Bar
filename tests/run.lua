@@ -855,6 +855,16 @@ do
     check("cast: secure spell button", cast and cast:GetAttribute("type") .. " " .. cast:GetAttribute("spell"), "spell 1225469")
     check("cast: hidden in combat", cast._driver, "[combat] hide; show")
     check("cast: over its slot", cast._points.BOTTOMLEFT[3], (g:GetLeft() + g.slots[6].from) * g:GetEffectiveScale() / UIParent:GetEffectiveScale())
+    -- The room follows the text each time: "Ready" turning into a longer time never runs into the next slot.
+    local slot, readyWidth = g.slots[1], g.slots[1].width
+    cds[18560] = { startTime = M.state.time - 60, duration = 345600 }
+    D.UpdateStats()
+    check("slot: wider with a longer text", slot.width > readyWidth and slot.width, #slot.text:GetText() * 7)
+    check("slot: the next one after it", g.slots[2].from, slot.to + 8)
+    ns.Settings.Set("dataBarTimedGap", 20)
+    check("slot: the space between as set", g.slots[2].from, slot.to + 20)
+    check("cast: moves along", cast._points.BOTTOMLEFT[3], (g:GetLeft() + g.slots[6].from) * g:GetEffectiveScale() / UIParent:GetEffectiveScale())
+    ns.Settings.Set("dataBarTimedGap", nil)
     local realCursor = GetCursorPosition
     local function hoverSlot(i)
         GetCursorPosition = function() return (g:GetLeft() + g.slots[i].from + 1) * g:GetEffectiveScale(), 0 end

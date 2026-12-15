@@ -335,6 +335,7 @@ L.OPT_DATABAR_SKILLUPS = "Show recipes that give skill points (\"+3\")"
 L.OPT_DATABAR_SKILLUPS_HINT = "The game shares a profession's recipes only while its window is open: open each profession once."
 L.OPT_DATABAR_XP_WIDTH = "Width of the line"
 L.OPT_DATABAR_ENTRY_WIDTH = "Width of each line"
+L.OPT_DATABAR_TIMED_GAP = "Space between the cooldowns"
 
 -- Themes (Themes.lua)
 L.OPT_THEME = "Theme (Beta)"

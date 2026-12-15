@@ -637,6 +637,11 @@ local function dataBarPartRows()
             width.enabled = on
             rows[#rows + 1] = width
         end
+        if part.id == "TIMED" then
+            local gap = num("dataBarTimedGap", "OPT_DATABAR_TIMED_GAP")
+            gap.enabled = on
+            rows[#rows + 1] = gap
+        end
         if part.id == "CHAR" then
             for _, stat in ipairs(ns.CharInfo.STATS) do
                 -- Per character, not in the theme sets.

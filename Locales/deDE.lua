@@ -310,6 +310,7 @@ L.OPT_DATABAR_SKILLUPS = "Rezepte mit Skillpunkten anzeigen („+3“)"
 L.OPT_DATABAR_SKILLUPS_HINT = "Das Spiel gibt die Rezepte eines Berufs nur bei offenem Fenster heraus: jeden Beruf einmal öffnen."
 L.OPT_DATABAR_XP_WIDTH = "Breite der Linie"
 L.OPT_DATABAR_ENTRY_WIDTH = "Breite je Linie"
+L.OPT_DATABAR_TIMED_GAP = "Abstand zwischen den Abklingzeiten"
 
 -- Themes (Themes.lua)
 L.OPT_THEME = "Theme (Beta)"
