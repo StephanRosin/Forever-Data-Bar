@@ -465,6 +465,9 @@ local function RepTable(tip)
     if t then return t end
     t = CreateFrame("Frame", nil, tip)
     t.rows = {}
+    -- GameTooltip can make even a plain faction name's width secret in combat.
+    t.measure = UIParent:CreateFontString(nil, "OVERLAY")
+    t.measure:Hide()
     t:Hide()
     t:SetScript("OnHide", function() tip:SetMinimumWidth(0) end)
     tip:HookScript("OnTooltipCleared", function() t:Hide() end)
@@ -489,6 +492,7 @@ function DataBar.AddRepTable(datas)
     local tip = ns.Tooltip.Active()
     local t = RepTable(tip)
     local path, size, outline, c = DataBar.FontFor("dataBar")
+    SetFont(t.measure, path, size, outline)
     local design = DataBar.Design()
     local wName, wStanding, wValue = 0, 0, 0
     for i, d in ipairs(datas) do
@@ -496,12 +500,14 @@ function DataBar.AddRepTable(datas)
         SetFont(r.name, path, size, outline)
         SetFont(r.standing, path, size, outline)
         SetFont(r.value, path, size, outline)
+        local standing = d.standingText or ""
+        local value = ("%d / %d"):format(d.rank, d.maxRank)
         r.name:SetText(d.name)
-        r.standing:SetText(d.standingText or "")
-        r.value:SetText(("%d / %d"):format(d.rank, d.maxRank))
-        wName = math.max(wName, math.ceil(r.name:GetStringWidth() or 0))
-        wStanding = math.max(wStanding, math.ceil(r.standing:GetStringWidth() or 0))
-        wValue = math.max(wValue, math.ceil(r.value:GetStringWidth() or 0))
+        r.standing:SetText(standing)
+        r.value:SetText(value)
+        wName = math.max(wName, ns.Tooltip.MeasureText(t.measure, d.name))
+        wStanding = math.max(wStanding, ns.Tooltip.MeasureText(t.measure, standing))
+        wValue = math.max(wValue, ns.Tooltip.MeasureText(t.measure, value))
     end
     local width = math.max(REP_MIN_LINE, wName + wStanding + wValue + 2 * REP_COL_GAP)
     local rowH = size + CFG.TEXT_GAP + design.track

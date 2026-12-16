@@ -1013,6 +1013,39 @@ do
     check("reps compact: every faction a row with name, standing, value and line", row ~= nil and row.name:IsShown()
         and row.standing:IsShown() and row.value:GetText():find("/", 1, true) ~= nil and row.line:IsShown(), true)
     check("reps compact: the tooltip as wide as the table", own.minWidth, repTable and repTable.width)
+
+    -- In combat even readable faction names can have secret widths in GameTooltip.
+    Themes.Switch("CLASSIC")
+    reps:GetScript("OnEnter")(reps)
+    local classic = D.RepTables[GameTooltip]
+    local width, secret = classic.width, {}
+    local saved, widths = issecretvalue, {}
+    issecretvalue = function(v) return v == secret end
+    local function hideWidth(fs)
+        widths[fs] = fs.GetStringWidth
+        fs.GetStringWidth = function() return secret end
+    end
+    for _, r in ipairs(classic.rows) do
+        hideWidth(r.name)
+        hideWidth(r.standing)
+        hideWidth(r.value)
+    end
+    reps:GetScript("OnEnter")(reps)
+    check("reps compact: secret widths keep the layout", GameTooltip._minWidth, width)
+    check("reps compact: all four rows still visible", classic.rows[4].line:IsShown(), true)
+    local single = D.frame.reps[1]
+    single.data = { name = "Stormpike Guard", standingText = "Revered", rank = 8178, maxRank = 21000 }
+    single:GetScript("OnEnter")(single)
+    check("single rep: readable points with secret widths", classic.rows[1].value:GetText(), "8178 / 21000")
+    check("single rep: extra rows hidden", classic.rows[2].line:IsShown(), false)
+    hideWidth(classic.measure)
+    single:GetScript("OnEnter")(single)
+    check("single rep: fallback for three secret measurements", GameTooltip._minWidth, 3 * 120 + 2 * 14)
+    for fs, getWidth in pairs(widths) do fs.GetStringWidth = getWidth end
+    issecretvalue = saved
+    reps:GetScript("OnEnter")(reps)
+    check("reps compact: normal width again", GameTooltip._minWidth, width)
+    Themes.Switch("PITWALL")
     ns.Settings.Set("dataBarRepsCompact", false)
     D.UpdateReps()
     check("reps: the entries again", D.frame.reps[1]:IsShown() and not reps:IsShown(), true)

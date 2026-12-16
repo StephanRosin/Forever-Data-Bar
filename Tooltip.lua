@@ -39,6 +39,13 @@ local function Width(fs)
     return math.ceil(w or 0)
 end
 
+-- Keep secret text out of the measuring font string: its width could stay secret.
+function Tooltip.MeasureText(measure, text)
+    if issecretvalue and issecretvalue(text) then return SECRET_W end
+    measure:SetText(text)
+    return Width(measure)
+end
+
 -- The colour a line asks for, in the theme: see the header.
 local function InTheme(r, g, b)
     local text = select(4, ns.DataBar.FontFor("dataBar"))
