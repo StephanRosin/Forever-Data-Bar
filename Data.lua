@@ -708,44 +708,34 @@ function ns.RefreshReputation()
     if ns.DataBar then ns.DataBar.UpdateReps() end
 end
 
--- The faction for a slot, from a menu of every faction the character knows.
-local factionMenu, menuSlot
+local FACTION_MENU_HEIGHT = 400
 
-function ns.OpenFactionMenu(slot, anchor)
-    if not (UIDropDownMenu_Initialize and UIDropDownMenu_CreateInfo
-            and UIDropDownMenu_AddButton and ToggleDropDownMenu) then
-        return false
+local function AddFactionChoices(menu, slot)
+    local function selected(id) return (Settings.Reps()[slot] or 0) == id end
+    local function choose(id) Settings.SetRep(slot, id) end
+    menu:SetScrollMode(FACTION_MENU_HEIGHT)
+    menu:CreateRadio(L.REP_EMPTY, selected, choose, 0)
+    for _, f in ipairs(ns.Factions()) do
+        menu:CreateRadio(f.name, selected, choose, f.id)
     end
-    menuSlot = slot
-    if not factionMenu then
-        factionMenu = CreateFrame("Frame", "ForeverDataBarFactionMenu", UIParent, "UIDropDownMenuTemplate")
-    end
-    UIDropDownMenu_Initialize(factionMenu, function(_, level)
-        local chosen = Settings.Reps()[menuSlot]
-        local empty = UIDropDownMenu_CreateInfo()
-        empty.text = L.REP_EMPTY
-        empty.checked = (chosen == nil or chosen == 0)
-        empty.func = function()
-            Settings.SetRep(menuSlot, 0)
-            if CloseDropDownMenus then CloseDropDownMenus() end
-        end
-        UIDropDownMenu_AddButton(empty, level)
-        for _, f in ipairs(ns.Factions()) do
-            local info = UIDropDownMenu_CreateInfo()
-            info.text = f.name
-            info.checked = (chosen == f.id)
-            local id = f.id
-            info.func = function()
-                Settings.SetRep(menuSlot, id)
-                if CloseDropDownMenus then CloseDropDownMenus() end
-            end
-            UIDropDownMenu_AddButton(info, level)
-        end
-    end, "MENU")
-    ToggleDropDownMenu(1, nil, factionMenu, anchor or "cursor", 0, 0)
-    return true
 end
 
+-- Compact mode has no individual buttons, so offer every slot, even empty ones.
+function ns.OpenFactionMenu(slot, anchor)
+    ns.Tooltip.HideFor(anchor)
+    if not (MenuUtil and MenuUtil.CreateContextMenu) then
+        ns.Window.Open("reputation")
+        return
+    end
+    MenuUtil.CreateContextMenu(anchor, function(_, root)
+        if slot then return AddFactionChoices(root, slot) end
+        for i = 1, CFG.NUM_REP_SLOTS do
+            local rep = Data.RepData(i)
+            local label = L.OPT_REP_SLOT:format(i) .. " – " .. (rep and rep.name or L.REP_EMPTY)
+            AddFactionChoices(root:CreateButton(label), i)
+        end
+    end)
+end
 
 -- =============================================================================
 -- Events

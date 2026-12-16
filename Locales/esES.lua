@@ -122,7 +122,7 @@ L.OPT_PROFESSIONS_HINT = "Se muestran dos profesiones principales y tres secunda
 L.OPT_NO_SKILLS = "Todavía no se han encontrado habilidades."
 
 L.OPT_REPUTATION = "Reputación"
-L.OPT_REP_HINT = "También puedes elegir la facción con un clic izquierdo en la reputación de la barra."
+L.OPT_REP_HINT = "Elige una facción con un clic izquierdo en la barra. En modo compacto, haz clic derecho en Reputación."
 L.OPT_REP_SLOT = "Hueco %d"
 L.OPT_REP_RELOAD = "Volver a leer las facciones"
 
@@ -176,7 +176,8 @@ L.DATABAR_PART_CURRENCY = "Monedas"
 L.DATABAR_COMPACT_REPS = "Reputación"
 L.DATABAR_COMPACT_CHAR = "Atributos"
 L.DATABAR_COMPACT_CURRENCY = "Monedas"
-L.TIP_REPS_COMPACT_CLICK = "Clic: abrir la pestaña de reputación"
+L.TIP_REPS_COMPACT_LEFT = "Clic izquierdo para abrir la pestaña de reputación"
+L.TIP_REPS_COMPACT_RIGHT = "Clic derecho para elegir facciones"
 L.OPT_DATABAR_COMPACT = "Compacto (detalles en la descripción)"
 L.OPT_DATABAR_THEME_ICON_ONLY = "Solo el icono"
 L.DATABAR_PART_HEARTH = "Piedra de hogar"

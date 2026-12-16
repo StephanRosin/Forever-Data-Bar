@@ -146,7 +146,7 @@ L.OPT_PROFESSIONS_HINT = "Two primary professions and three secondary skills are
 L.OPT_NO_SKILLS = "No skills found yet."
 
 L.OPT_REPUTATION = "Reputation"
-L.OPT_REP_HINT = "You can also left-click a reputation on the bar to pick its faction."
+L.OPT_REP_HINT = "Left-click to choose a faction on the bar. In compact mode, right-click Reputation."
 L.OPT_REP_SLOT = "Slot %d"
 L.OPT_REP_RELOAD = "Reload the faction list"
 
@@ -200,7 +200,8 @@ L.DATABAR_PART_CURRENCY = "Currencies"
 L.DATABAR_COMPACT_REPS = "Reputation"
 L.DATABAR_COMPACT_CHAR = "Stats"
 L.DATABAR_COMPACT_CURRENCY = "Currencies"
-L.TIP_REPS_COMPACT_CLICK = "Click: open the reputation tab"
+L.TIP_REPS_COMPACT_LEFT = "Left-click to open the reputation tab"
+L.TIP_REPS_COMPACT_RIGHT = "Right-click to choose factions"
 L.OPT_DATABAR_COMPACT = "Compact (details in the tooltip)"
 L.OPT_DATABAR_THEME_ICON_ONLY = "Icon only"
 L.DATABAR_PART_HEARTH = "Hearthstone"

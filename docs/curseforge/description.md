@@ -18,7 +18,7 @@ Need more room? Set up to four bars, each at the top or bottom of the screen; ba
 - **Bags**: free slots. Click to open your bags.
 - **Clock**, with the **micro menu** around it in its own icons, half on each side: character, professions, spellbook, talents, legacy, quest log, guild, group finder, and collections if you like. They click Blizzard's own buttons, so the windows open cleanly, in combat too.
 - **Professions**: up to four, each with its icon, name, skill and a thin line. At the skill cap the line turns gold: time for the trainer. Click to open the profession window.
-- **Reputations**: up to four, each with its standing as an icon, its name and a thin line. Eight icon sets from grim to beaming: faces (round, coin, features only), wolf turning dog, a little monster, weather, a heart and a growing plant; or the short standing as a letter ("F" for Friendly, "H" for Honored). Left-click to pick the faction, right-click to open the reputation tab; a **+** adds a faction to an empty slot.
+- **Reputations**: up to four, each with its standing as an icon, its name and a thin line. Eight icon sets from grim to beaming: faces (round, coin, features only), wolf turning dog, a little monster, weather, a heart and a growing plant; or the short standing as a letter ("F" for Friendly, "H" for Honored). Left-click a faction to change it or right-click to open the reputation tab. Use **+** to fill an empty slot. In compact mode, right-click **Reputation** to change or clear any of the four slots. Left-click opens the reputation tab.
 - **FPS and latency** (off by default): frames per second and your home latency; the tooltip adds the world latency.
 
 ## Data Broker

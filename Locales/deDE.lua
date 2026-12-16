@@ -121,7 +121,7 @@ L.OPT_PROFESSIONS_HINT = "Angezeigt werden zwei Hauptberufe und drei Nebenberufe
 L.OPT_NO_SKILLS = "Noch keine Fertigkeiten gefunden."
 
 L.OPT_REPUTATION = "Ruf"
-L.OPT_REP_HINT = "Die Fraktion lässt sich auch mit einem Linksklick auf den Ruf in der Leiste wählen."
+L.OPT_REP_HINT = "Zum Wechseln klickst du links auf die Fraktion oder in der kompakten Ansicht rechts auf „Ruf“."
 L.OPT_REP_SLOT = "Platz %d"
 L.OPT_REP_RELOAD = "Fraktionsliste neu einlesen"
 
@@ -175,7 +175,8 @@ L.DATABAR_PART_CURRENCY = "Währungen"
 L.DATABAR_COMPACT_REPS = "Ruf"
 L.DATABAR_COMPACT_CHAR = "Werte"
 L.DATABAR_COMPACT_CURRENCY = "Währungen"
-L.TIP_REPS_COMPACT_CLICK = "Klick: Ruf-Reiter öffnen"
+L.TIP_REPS_COMPACT_LEFT = "Linksklick öffnet den Rufreiter"
+L.TIP_REPS_COMPACT_RIGHT = "Rechtsklick öffnet die Fraktionsauswahl"
 L.OPT_DATABAR_COMPACT = "Kompakt (Details im Tooltip)"
 L.OPT_DATABAR_THEME_ICON_ONLY = "Nur das Symbol"
 L.DATABAR_PART_HEARTH = "Ruhestein"

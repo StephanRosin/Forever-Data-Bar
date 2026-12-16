@@ -1054,6 +1054,65 @@ do
     Themes.Switch("CLASSIC")
 end
 
+section("Reputation menu")
+do
+    local f = ns.DataBar.frame
+    local saved, menu = MenuUtil
+    local function newMenu(label)
+        local m = { label = label, slots = {}, choices = {} }
+        function m:CreateButton(text)
+            local child = newMenu(text)
+            self.slots[#self.slots + 1] = child
+            return child
+        end
+        function m:SetScrollMode(height) self.height = height end
+        function m:CreateRadio(text, selected, choose, id)
+            self.choices[id] = { text = text, checked = selected(id), click = function() choose(id) end }
+        end
+        return m
+    end
+    MenuUtil = { CreateContextMenu = function(owner, build)
+        menu = newMenu()
+        build(owner, menu)
+    end }
+    local function click(button, mouse)
+        menu, M.state.characterTab = nil, nil
+        button:GetScript("OnClick")(button, mouse)
+    end
+    local enabled, compact, reps = S("dataBarReps"), S("dataBarRepsCompact"), Settings.Reps()
+    Settings.Set("dataBarReps", true)
+    Settings.Set("dataBarRepsCompact", true)
+    click(f.repCompact, "LeftButton")
+    check("compact left: reputation tab", M.state.characterTab, "ReputationFrame")
+    click(f.repCompact, "RightButton")
+    check("compact right: no character window", M.state.characterTab, nil)
+    check("one submenu per slot", #menu.slots, 4)
+    local second = menu.slots[2]
+    check("slot names the current faction", second.label:find(rep(2), 1, true) ~= nil, true)
+    check("current faction selected", second.choices[reps[2]].checked, true)
+    check("long faction lists scroll", second.height > 0, true)
+    second.choices[609].click()
+    check("change the second slot", rep(2), "Cenarion Circle")
+    check("leave the fourth alone", Settings.Reps()[4], reps[4])
+    click(f.repCompact, "RightButton")
+    menu.slots[2].choices[0].click()
+    click(f.repCompact, "RightButton")
+    check("cleared slot stays selectable", menu.slots[2].choices[0].checked, true)
+    menu.slots[2].choices[609].click()
+    Settings.Set("dataBarRepsCompact", false)
+    check("same choice on the bar", f.reps[2].data.name, "Cenarion Circle")
+    click(f.reps[2], "RightButton")
+    check("single right: reputation tab", M.state.characterTab, "ReputationFrame")
+    click(f.reps[2], "LeftButton")
+    menu.choices[0].click()
+    click(f.addRep, "LeftButton")
+    menu.choices[reps[2]].click()
+    check("plus fills the empty slot", Settings.Reps()[2], reps[2])
+    Settings.Set("dataBarRepsCompact", compact)
+    Settings.Set("dataBarReps", enabled)
+    MenuUtil = saved
+end
+
 section("Only SavedVariables, nothing private")
 for _, f in ipairs(tocFiles()) do
     local src = io.open(ROOT .. "/" .. f):read("*a")

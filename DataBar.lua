@@ -547,7 +547,8 @@ local function ShowRepsTooltip(self)
     local datas = {}
     for i = 1, ns.CFG.NUM_REP_SLOTS do datas[#datas + 1] = ns.Data.RepData(i) end
     DataBar.AddRepTable(datas)
-    ns.Tip:AddLine(L.TIP_REPS_COMPACT_CLICK, 0.4, 0.8, 1)
+    ns.Tip:AddLine(L.TIP_REPS_COMPACT_LEFT, 0.4, 0.8, 1)
+    ns.Tip:AddLine(L.TIP_REPS_COMPACT_RIGHT, 0.4, 0.8, 1)
     ns.Tip:Show()
 end
 
@@ -1110,11 +1111,17 @@ local function Build()
     Font(add.text, "dataBarReps", "size", CFG.ADD_PLUS)
     add:Hide()
     frame.addRep = add
-    -- Compact: an icon and a word; the factions in its tooltip, a click opens the reputation tab.
+    -- Compact: left opens the tab, right chooses factions for all slots.
     local compact = CreateFrame("Button", nil, frame.repBox)
     compact:SetHeight(CFG.ICON)
     compact:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-    compact:SetScript("OnClick", function() if ToggleCharacter then ToggleCharacter("ReputationFrame") end end)
+    compact:SetScript("OnClick", function(self, button)
+        if button == "RightButton" then
+            ns.OpenFactionMenu(nil, self)
+        elseif ToggleCharacter then
+            ToggleCharacter("ReputationFrame")
+        end
+    end)
     compact:SetScript("OnEnter", ShowRepsTooltip)
     compact:SetScript("OnLeave", HideTooltip)
     compact.icon = compact:CreateTexture(nil, "ARTWORK")

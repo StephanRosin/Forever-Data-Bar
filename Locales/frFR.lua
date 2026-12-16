@@ -121,7 +121,7 @@ L.OPT_PROFESSIONS_HINT = "Deux métiers principaux et trois compétences seconda
 L.OPT_NO_SKILLS = "Aucune compétence trouvée pour l'instant."
 
 L.OPT_REPUTATION = "Réputation"
-L.OPT_REP_HINT = "Un clic gauche sur une réputation de la barre permet aussi de choisir sa faction."
+L.OPT_REP_HINT = "Faites un clic gauche sur une faction pour la changer. En mode compact, faites un clic droit sur Réputation."
 L.OPT_REP_SLOT = "Emplacement %d"
 L.OPT_REP_RELOAD = "Relire la liste des factions"
 
@@ -175,7 +175,8 @@ L.DATABAR_PART_CURRENCY = "Monnaies"
 L.DATABAR_COMPACT_REPS = "Réputation"
 L.DATABAR_COMPACT_CHAR = "Stats"
 L.DATABAR_COMPACT_CURRENCY = "Monnaies"
-L.TIP_REPS_COMPACT_CLICK = "Clic : ouvrir l'onglet réputation"
+L.TIP_REPS_COMPACT_LEFT = "Clic gauche pour ouvrir l’onglet Réputation"
+L.TIP_REPS_COMPACT_RIGHT = "Clic droit pour choisir les factions"
 L.OPT_DATABAR_COMPACT = "Compact (détails dans l'infobulle)"
 L.OPT_DATABAR_THEME_ICON_ONLY = "Icône seule"
 L.DATABAR_PART_HEARTH = "Pierre de foyer"
