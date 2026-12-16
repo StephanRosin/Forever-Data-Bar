@@ -735,6 +735,9 @@ dofile("charinfo.lua")(ns, M, check)
 section("Currencies and hearthstone")
 dofile("currencies.lua")(ns, M, check)
 
+section("FPS and latency")
+dofile("perf.lua")(ns, M, check)
+
 section("Data broker feeds")
 dofile("broker.lua")(ns, M, check)
 

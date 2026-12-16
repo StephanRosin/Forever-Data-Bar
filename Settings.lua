@@ -59,6 +59,8 @@ Settings.DEFAULTS = {
     -- Crafts with a long cooldown (Timed.lua): those the character can make.
     dataBarTimed = true, dataBarTimedColumn = 2, dataBarTimedX = 0,
     dataBarTimedGap = 8,        -- between two of them
+    -- Frames per second and the home latency.
+    dataBarPerf = false, dataBarPerfColumn = 5, dataBarPerfX = 0,
     -- Forever Themes' central theme: shows only while that addon is loaded.
     dataBarTheme = true, dataBarThemeColumn = 5, dataBarThemeX = 0,
     dataBarThemeIconOnly = false,   -- the theme part as its icon alone
@@ -75,7 +77,7 @@ Settings.DEFAULTS = {
 -- A part may have a font of its own: <part key>FontOwn, …Font, …FontSize,
 -- …FontColor (see DataBar.PARTS).
 Settings.FONT_PARTS = { "dataBarXp", "dataBarGold", "dataBarDura", "dataBarBags", "dataBarClock",
-    "dataBarProfs", "dataBarReps", "dataBarChar", "dataBarCurrency", "dataBarHearth", "dataBarTimed", "dataBarTheme" }
+    "dataBarProfs", "dataBarReps", "dataBarChar", "dataBarCurrency", "dataBarHearth", "dataBarTimed", "dataBarPerf", "dataBarTheme" }
 Settings.FONT_SIZES = { 8, 20 }
 -- Within a column: the smaller order further left; the same order keeps DataBar.PARTS'.
 Settings.ORDER_RANGE, Settings.ORDER_DEFAULT = { 1, 20 }, 10
@@ -99,7 +101,7 @@ Settings.RANGES = {
     dataBarDuraX = { -2000, 2000 }, dataBarBagsX = { -2000, 2000 }, dataBarClockX = { -2000, 2000 },
     dataBarProfsX = { -2000, 2000 }, dataBarRepsX = { -2000, 2000 }, dataBarThemeX = { -2000, 2000 },
     dataBarCharX = { -2000, 2000 }, dataBarCurrencyX = { -2000, 2000 }, dataBarHearthX = { -2000, 2000 },
-    dataBarTimedX = { -2000, 2000 }, dataBarTimedGap = { 0, 60 },
+    dataBarTimedX = { -2000, 2000 }, dataBarTimedGap = { 0, 60 }, dataBarPerfX = { -2000, 2000 },
 }
 Settings.RANGES.dataBarFontSize = Settings.FONT_SIZES
 for _, key in ipairs(Settings.FONT_PARTS) do

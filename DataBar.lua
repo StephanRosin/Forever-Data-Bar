@@ -806,6 +806,24 @@ DataBar.STATS = {
             if e then return ns.Timed.Open(e) end
         end,
     },
+    -- Frames per second and the home latency; the world's in the tooltip.
+    PERF = {
+        icon = "StatPerf",
+        steady = true,
+        value = function()
+            if not (GetFramerate and GetNetStats) then return nil end
+            local _, _, home = GetNetStats()
+            return ("%d fps  %d ms"):format(math.floor(GetFramerate() + 0.5), home)
+        end,
+        tip = function(self)
+            local _, _, home, world = GetNetStats()
+            TipOwner(self)
+            ns.Tip:AddLine(L.DATABAR_PART_PERF, 1, 1, 1)
+            ns.Tip:AddDoubleLine(L.DATABAR_TIP_PERF_HOME, ("%d ms"):format(home), 0.8, 0.8, 0.8, 1, 1, 1)
+            ns.Tip:AddDoubleLine(L.DATABAR_TIP_PERF_WORLD, ("%d ms"):format(world), 0.8, 0.8, 0.8, 1, 1, 1)
+            ns.Tip:Show()
+        end,
+    },
     -- Forever Themes' central theme; nothing without that addon (the hub).
     THEME = {
         icon = "StatTheme",
@@ -1162,6 +1180,7 @@ DataBar.PARTS = {
     { id = "CHAR", key = "dataBarChar" },
     { id = "CURRENCY", key = "dataBarCurrency" },
     { id = "HEARTH", key = "dataBarHearth" },
+    { id = "PERF", key = "dataBarPerf" },
     { id = "THEME", key = "dataBarTheme" },
 }
 -- Five columns: the first starts at the left edge, the last ends at the
@@ -1700,6 +1719,12 @@ function DataBar.UpdateStats()
                 g.text:SetShown(not g.slots or compact)
                 -- An empty text (the theme as its icon alone): the icon, no gap.
                 local textW = text == "" and not compact and 0 or math.ceil(g.text:GetStringWidth() or 0)
+                if def.steady then
+                    -- The room of as many zeros: other digits each second do not move the neighbours.
+                    g.text:SetText((text:gsub("%d", "0")))
+                    textW = math.max(textW, math.ceil(g.text:GetStringWidth() or 0))
+                    g.text:SetText(text)
+                end
                 g.width = (icon and CFG.ICON + (textW > 0 and CFG.ICON_GAP or 0) or 0) + textW
                 if g.slots then
                     if compact then
@@ -1881,8 +1906,10 @@ events:SetScript("OnEvent", function(_, event)
     if event == "PLAYER_LOGIN" then
         DataBar.Apply()
         -- Buffs, gear and talents all move the combat values: read them each second, as the character window does.
-        -- The hearthstone's time left ticks as well.
-        C_Timer.NewTicker(1, function() if S("dataBarChar") or S("dataBarHearth") or S("dataBarTimed") then DataBar.UpdateStats() end end)
+        -- The hearthstone's time left, the frame rate and the latency tick as well.
+        C_Timer.NewTicker(1, function()
+            if S("dataBarChar") or S("dataBarHearth") or S("dataBarTimed") or S("dataBarPerf") then DataBar.UpdateStats() end
+        end)
     elseif event == "PLAYER_REGEN_DISABLED" or event == "PLAYER_REGEN_ENABLED" then
         inCombat = event == "PLAYER_REGEN_DISABLED"
         DataBar.UpdateVisibility()

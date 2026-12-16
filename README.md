@@ -2,7 +2,7 @@
 
 One thin strip (or up to four) across the top or bottom of the screen for WoW: Forever:
 experience (with XP per hour, time to the next level and unspent talents),
-gold, durability, bags, the clock, up to four professions and four
+gold, durability, bags, the clock, FPS and latency, up to four professions and four
 reputations, and other addons' LibDataBroker feeds. Five columns, five designs, eight themes (beta), your own
 accent colour. Options from the gear on the bar or `/fdb`; English, German, Spanish and French.
 
