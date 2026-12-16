@@ -826,7 +826,9 @@ do
     M.state.combat = nil
     -- A battleground: out of combat, still empty.
     check("battleground: the kept end, not ready", T.EntryLeft(T.LIST[2]), 60)
+    C_Container.GetItemCooldown = function() return GetTime() - 600, 3600, 1 end
     local hearthLeft = ns.Hearth.Left()
+    check("hearthstone: running before entering a battleground", hearthLeft, 3000)
     C_Container.GetItemCooldown = function() return 0, 0 end
     check("battleground: hearthstone keeps its end", ns.Hearth.Left(), hearthLeft)
     M.state.serverTime = M.state.serverTime + 3 * 86400

@@ -7,8 +7,8 @@ mooncloth, the transmutes (one shared cooldown), iron to gold, mithril to
 truesilver, the salt shaker and the legacy talent Dedicated Study (a skill
 point a day in the lowest profession). Only those this character can make: a recipe
 it knows (the spell book, or seen learned in its profession window), the salt
-shaker in the bags. The game keeps the cooldowns; nothing is stored but which
-recipes were seen (ForeverDataBarChar.timed[spellID] = true).
+shaker in the bags. Keep known recipes and the last readable cooldown ends
+per character. The hearthstone shares the clock and the stored ends.
 -----------------------------------------------------------------------------]]
 local Timed = {}
 ns.Timed = Timed
@@ -48,9 +48,9 @@ local function knows(id)
 end
 
 -- Seconds left, 0 when ready; nil while the game keeps it secret.
-function Timed.Left(start, duration)
+function Timed.Left(start, duration, gcd)
     if issecretvalue and (issecretvalue(start) or issecretvalue(duration)) then return nil end
-    if not start or start == 0 or not duration or duration <= GCD then return 0 end
+    if not start or start == 0 or not duration or duration <= (gcd or GCD) then return 0 end
     local now = GetTime()
     if start > now then start = start - WRAP end
     return math.max(0, start + duration - now)
@@ -74,20 +74,30 @@ end
 
 -- Seconds left by read() out of combat, kept under key; else the kept end counting down (nil: none).
 -- "Ready" never cuts a running end short: these cooldowns do not end early, an empty answer is a lie.
-function Timed.Kept(key, read)
+function Timed.Kept(key, read, maxDuration)
     local now = GetServerTime()
     local left = not InCombatLockdown() and read() or nil
-    local t = ends()[key]
+    local saved = ends()
+    local t = saved[key]
+    -- Older versions saved wrapped hearthstone ends. Even weeks later, an end
+    -- beyond the full cooldown is impossible. Repair it before the combat fallback.
+    if maxDuration and t and t - now > maxDuration then
+        t = t - WRAP
+        saved[key] = t
+    end
     if left == 0 and t and t > now then left = nil end
     if left then
-        ends()[key] = now + left
+        saved[key] = now + left
         return left
     end
     return t and math.max(0, t - now) or nil
 end
 
 local function read(e)
-    if e.item then return Timed.Left(C_Container.GetItemCooldown(e.item)) end
+    if e.item then
+        local start, duration = C_Container.GetItemCooldown(e.item)
+        return Timed.Left(start, duration)
+    end
     local cd = C_Spell.GetSpellCooldown(Timed.Can(e))
     if not cd then return 0 end
     return Timed.Left(cd.startTime, cd.duration)

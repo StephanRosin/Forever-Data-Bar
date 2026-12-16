@@ -74,9 +74,36 @@ return function(ns, M, check)
     D.UpdateStats()
     cd = { 999, 1.5 }
     check("global cooldown: still ready", Hearth.Left(), 0)
+    cd = { 999, 2 }
+    check("hearthstone: ignore a two-second global cooldown", Hearth.Left(), 0)
+
+    -- A reboot during the hour: the bag says 15:41, the wrapped clock says 1193:18:29.
+    local wrap = 2 ^ 32 / 1000
+    cd = { GetTime() + wrap - 3600 + 941.25, 3600 }
+    D.UpdateStats()
+    check("hearthstone: wrapped start matches the bag", hearth.text:GetText(), "15:41")
+    local ends = ForeverDataBarChar.timedUntil
+    check("hearthstone: stores the corrected end", ends.HEARTH, GetServerTime() + 941.25)
+    ends.HEARTH = GetServerTime() + wrap + 941.25
+    M.state.combat = true
+    check("hearthstone: repair a saved end even in combat", Hearth.Left(), 941.25)
+    check("hearthstone: save the repaired end", ends.HEARTH, GetServerTime() + 941.25)
+    M.state.combat = nil
+    cd = { 0, 0 }
+    check("hearthstone: empty reading keeps the corrected timer", Hearth.Left(), 941.25)
+    ends.HEARTH = GetServerTime() + wrap - 5
+    check("hearthstone: expired before the fix", Hearth.Left(), 0)
+    ends.HEARTH = GetServerTime() + wrap - 30 * 86400
+    check("hearthstone: old wrapped end after a month away", Hearth.Left(), 0)
+
     cd = { 400, 3600 }
     D.UpdateStats()
     check("cooling down: time left", hearth.text:GetText(), "50:00")
+    local secret, saved = {}, issecretvalue
+    issecretvalue = function(value) return value == secret end
+    cd = { 400, secret }
+    check("hearthstone: secret duration keeps the last end", Hearth.Left(), 3000)
+    issecretvalue = saved
     check("over an hour", Hearth.Format(3753), "1:02:33")
     local click = D.HearthClick()
     check("click: secure item button", click and click:GetAttribute("type") .. " " .. click:GetAttribute("item"), "item Hearthstone")
