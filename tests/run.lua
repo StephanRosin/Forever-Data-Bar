@@ -327,11 +327,52 @@ do
     check("bags after durability", select(4, bags:GetPoint("LEFT")),
         select(4, dura:GetPoint("LEFT")) + dura.width + D.CFG.PROF_GAP)
     check("width follows the text", gold.width, D.CFG.ICON + D.CFG.ICON_GAP + #"123g 45s" * 7)
-    local opened = 0
-    ToggleAllBags = function() opened = opened + 1 end
-    bags:GetScript("OnClick")(bags)
-    check("bags: click opens them", opened, 1)
-    ToggleAllBags = nil
+    -- The bar itself must never open Blizzard's bags, even without a secure target.
+    check("bags: no addon click handler", bags:GetScript("OnClick"), nil)
+    check("bags: no button without a Blizzard backpack", ForeverDataBarBags, nil)
+    MainMenuBarBackpackButton = CreateFrame("Button", "MainMenuBarBackpackButton")
+    D.Layout()
+    local bagClick = ForeverDataBarBags
+    check("bags: secure template", bagClick._template, "SecureActionButtonTemplate")
+    check("bags: delegate clicks", bagClick:GetAttribute("type"), "click")
+    check("bags: Blizzard backpack", bagClick:GetAttribute("clickbutton"), MainMenuBarBackpackButton)
+    check("bags: independent of the bar", bagClick:GetParent(), UIParent)
+    check("bags: covers icon and text", bagClick:IsShown() and bagClick:GetWidth(), bags:GetWidth())
+    check("bags: hidden in combat", bagClick._driver, "[combat] hide; show")
+    GetModifiedClick = function(action) if action == "OPENALLBAGS" then return "CTRL" end end
+    GetBindingText = function(key) return key == "CTRL" and "Ctrl" or key end
+    bagClick:GetScript("OnEnter")(bagClick)
+    check("bags: all bags hint follows the binding", GameTooltip._lines[#GameTooltip._lines],
+        ns.L.DATABAR_TIP_BAGS_ALL:format("Ctrl"))
+    bagClick:GetScript("OnLeave")(bagClick)
+    GetModifiedClick = function() return "NONE" end
+    bagClick:GetScript("OnEnter")(bagClick)
+    check("bags: no modifier set", GameTooltip._lines[#GameTooltip._lines], ns.L.DATABAR_TIP_BAGS_CLICK)
+    bagClick:GetScript("OnLeave")(bagClick)
+    GetModifiedClick, GetBindingText = nil, nil
+    Settings.Set("hideInGroup", true)
+    check("bags: same group rule as the bar", bagClick._driver, "[combat] hide; [group] hide; show")
+    Settings.Set("hideInGroup", nil)
+    M.state.combat = true
+    M.Fire("PLAYER_REGEN_DISABLED")
+    bags:GetScript("OnEnter")(bags)
+    check("bags: no click hint in combat", table.concat(GameTooltip._lines):find(ns.L.DATABAR_TIP_BAGS_CLICK, 1, true), nil)
+    bags:GetScript("OnLeave")(bags)
+    Settings.Set("dataBarBags", false)
+    check("bags: driver untouched in combat", bagClick._driver, "[combat] hide; show")
+    M.state.combat = false
+    M.Fire("PLAYER_REGEN_ENABLED")
+    check("bags: disabled in combat, no stale button", bagClick:IsShown(), false)
+    Settings.Set("dataBarBags", nil)
+    check("bags: re-enabled", bagClick:IsShown(), true)
+    Settings.Set("dataBarCount", 2)
+    Settings.Set("dataBarBagsBar", 2)
+    check("bags: tooltip follows the bar", D.BarOf(bagClick), bar2)
+    Settings.Set("dataBarBagsBar", nil)
+    Settings.Set("dataBarCount", 1)
+    MainMenuBarBackpackButton = nil
+    D.Layout()
+    check("bags: no stale target if the backpack disappears", bagClick:IsShown(), false)
     M.state.durability = nil
     M.Fire("UPDATE_INVENTORY_DURABILITY")
     check("durability: no click (taint)", dura:GetScript("OnClick"), nil)

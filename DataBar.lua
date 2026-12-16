@@ -715,11 +715,16 @@ DataBar.STATS = {
             ns.Tip:AddLine(L.DATABAR_PART_BAGS, 1, 1, 1)
             if free then ns.Tip:AddLine(L.DATABAR_TIP_BAGS_FREE:format(free, total), 0.8, 0.8, 0.8) end
             if (special or 0) > 0 then ns.Tip:AddLine(L.DATABAR_TIP_BAGS_SPECIAL:format(special), 0.8, 0.8, 0.8) end
-            ns.Tip:AddLine(L.DATABAR_TIP_BAGS_CLICK, 0.4, 0.8, 1)
+            -- Only the secure button over the counter can open bags.
+            if self.over then
+                ns.Tip:AddLine(L.DATABAR_TIP_BAGS_CLICK, 0.4, 0.8, 1)
+                local modifier = GetModifiedClick("OPENALLBAGS")
+                if modifier and modifier ~= "NONE" then
+                    ns.Tip:AddLine(L.DATABAR_TIP_BAGS_ALL:format(GetBindingText(modifier)), 0.4, 0.8, 1)
+                end
+            end
             ns.Tip:Show()
         end,
-        -- Looked up at the click: bag addons such as Baganator replace it after we load.
-        click = function() if ToggleAllBags then ToggleAllBags() end end,
     },
     -- The chosen combat values (CharInfo.lua).
     -- No part icon: each value brings its own.
@@ -1202,49 +1207,54 @@ DataBar.PARTS = {
 DataBar.COLUMNS = { 1, 2, 3, 4, 5 }
 DataBar.COLUMN_CENTRE = { [2] = 0.3, [3] = 0.5, [4] = 0.7 }
 
--- Each column lines its parts up by their Order, then in PARTS order, PROF_GAP apart. A part's
--- X shifts only itself, so it may run into its neighbour on purpose.
--- "Talents" opens the tree from secure code, as the micro icons do: a
--- SecureActionButton clicking Blizzard's TalentMicroButton. Opened from addon
--- code, the talent window tainted Blizzard's gamepad stance button (secret
--- boolean error on the next stance change). On UIParent at the text's place
--- by coordinates, never anchored to the bar (that would protect the bar);
--- placed out of combat only, hidden in combat.
+-- Delegate to Blizzard from a secure button. Calling ToggleAllBags from addon
+-- code can taint the item buttons, blocking the next use of a bag item.
+-- Opening talents from addon code also tainted the gamepad stance button.
+-- Keep the bar movable: position on UIParent, never anchor to the bar.
+local function PlaceBlizzardClick(button, name, region, target, tip, mouseButton)
+    if button then UnregisterStateDriver(button, "visibility") end
+    local left, bottom = region:GetLeft(), region:GetBottom()
+    if not (target and region:IsVisible() and left and bottom) then
+        if button then button:Hide() end
+        return button
+    end
+    if not button then
+        button = CreateFrame("Button", name, UIParent, "SecureActionButtonTemplate")
+        button:RegisterForClicks(mouseButton .. "Up", mouseButton .. "Down")
+        button:SetAttribute("type", "click")
+        button:SetScript("OnEnter", tip)
+        button:SetScript("OnLeave", HideTooltip)
+    end
+    button:SetAttribute("clickbutton", target)
+    local s = region:GetEffectiveScale() / UIParent:GetEffectiveScale()
+    button:SetFrameStrata(region:GetFrameStrata())
+    button:SetFrameLevel(region:GetFrameLevel() + 5)
+    button:ClearAllPoints()
+    button.over = region
+    button:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", left * s, bottom * s)
+    button:SetSize(region:GetWidth() * s, region:GetHeight() * s)
+    button:Show()
+    RegisterStateDriver(button, "visibility", "[combat] hide; " .. (S("hideInGroup") and "[group] hide; " or "") .. "show")
+    return button
+end
+
 local talentClick, talentPending
 function DataBar.PlaceTalentClick()
-    local t = frame and frame.xp.talents
-    if not t then return end
-    if InCombatLockdown() then
-        talentPending = true
-        return
-    end
-    talentPending = false
-    if not talentClick then
-        if not _G.TalentMicroButton then return end
-        talentClick = CreateFrame("Button", "ForeverDataBarTalents", UIParent, "SecureActionButtonTemplate")
-        talentClick:RegisterForClicks("AnyUp", "AnyDown")
-        talentClick:SetAttribute("type", "click")
-        talentClick:SetAttribute("clickbutton", _G.TalentMicroButton)
-        talentClick:SetScript("OnEnter", TalentTooltip)
-        talentClick:SetScript("OnLeave", HideTooltip)
-    end
-    UnregisterStateDriver(talentClick, "visibility")
-    local left, bottom = t:GetLeft(), t:GetBottom()
-    if not (t:IsVisible() and left) then
-        talentClick:Hide()
-        return
-    end
-    local s = t:GetEffectiveScale() / UIParent:GetEffectiveScale()
-    talentClick:SetFrameStrata(t:GetFrameStrata())
-    talentClick:SetFrameLevel(t:GetFrameLevel() + 5)
-    talentClick:ClearAllPoints()
-    talentClick.over = t
-    talentClick:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", left * s, bottom * s)
-    talentClick:SetSize(t:GetWidth() * s, t:GetHeight() * s)
-    talentClick:Show()
-    RegisterStateDriver(talentClick, "visibility", "[combat] hide; " .. (S("hideInGroup") and "[group] hide; " or "") .. "show")
+    if not frame then return end
+    talentPending = InCombatLockdown()
+    if talentPending then return end
+    talentClick = PlaceBlizzardClick(talentClick, "ForeverDataBarTalents", frame.xp.talents,
+        TalentMicroButton, TalentTooltip, "Any")
 end
 DataBar.TalentClick = function() return talentClick end   -- the tests
+
+local bagClick, bagPending
+local function PlaceBagClick()
+    bagPending = InCombatLockdown()
+    if bagPending then return end
+    bagClick = PlaceBlizzardClick(bagClick, "ForeverDataBarBags", frame.parts.BAGS,
+        MainMenuBarBackpackButton, DataBar.STATS.BAGS.tip, "LeftButton")
+end
 
 -- The hearthstone, used as the Info Panel does: a SecureActionButton with
 -- type "item" (using items is protected), by name. Over the part like the
@@ -1326,7 +1336,8 @@ function DataBar.PlaceCastClick()
 end
 DataBar.CastClick = function() return castClick end   -- the tests
 
--- One bar's columns; the gear's room only on bar 1.
+-- Each column lines its parts up by their Order, then in PARTS order, PROF_GAP apart.
+-- X shifts only one part. Only bar 1 reserves room for the gear.
 local function LayoutBar(bar, at)
     for _, list in ipairs(at) do
         table.sort(list, function(a, b)
@@ -1389,6 +1400,7 @@ function DataBar.Layout()
         ns.Micro.Hide()
     end
     DataBar.PlaceTalentClick()
+    PlaceBagClick()
     DataBar.PlaceHearthClick()
     DataBar.PlaceCastClick()
 end
@@ -1888,6 +1900,7 @@ function DataBar.UpdateVisibility()
     -- Shown again (out of combat, the group left): the icons come back.
     if frame:IsShown() and not was then DataBar.Layout() end
     if talentPending or frame:IsShown() ~= was then DataBar.PlaceTalentClick() end
+    if bagPending or frame:IsShown() ~= was then PlaceBagClick() end
     if hearthPending or frame:IsShown() ~= was then DataBar.PlaceHearthClick() end
     if castPending or frame:IsShown() ~= was then DataBar.PlaceCastClick() end
 end
