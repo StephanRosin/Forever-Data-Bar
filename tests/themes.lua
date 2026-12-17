@@ -287,8 +287,12 @@ return function(ns, M, check, ROOT)
         rgb(Themes.SPECS.PITWALL.look.dataBarAccent))
     Settings.Set("dataBarProfColours", true)
     check("pitwall orange: a profession's own colour kept", rgb(f.profs[1].icon._vertex) ~= "1,0.541,0", true)
-    Settings.Set("dataBarProfColours", false)
+    local aid = f.profs[3]
+    check("first aid: the icon follows Pitwall's wedge", rgb(aid.icon._vertex), rgb(Themes.IconColor()))
+    check("first aid: the line follows the accent", rgb(aid.line.glow._texColor), accent())
     Themes.SetColor("RED")
+    check("first aid: changing the theme colour updates the icon", rgb(aid.icon._vertex), "0.882,0.024,0")
+    Settings.Set("dataBarProfColours", false)
     check("pitwall red: icons in the wedge's red", rgb(f.gear.icon._vertex), "0.882,0.024,0")
     -- Every icon accent readable on its backdrop (back, else the black
     -- bar): at least 3:1, the contrast WCAG asks of icons.

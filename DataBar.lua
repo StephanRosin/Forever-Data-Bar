@@ -1436,7 +1436,9 @@ end
 -- An entry's own colour, nil: the accent's (FillEntry).
 local function ProfColour(d)
     if d.rank >= d.maxRank then return CFG.CAP_COLOR end
-    if S("dataBarProfColours") then return ns.CFG.COLORS[d.key] or ns.CFG.COLORS.UNKNOWN end
+    -- Data assigns UNKNOWN to unrecognised skills. Skills without a tint
+    -- (First Aid) use the theme's separate icon and line colours.
+    if S("dataBarProfColours") then return ns.CFG.COLORS[d.key] end
     return nil
 end
 

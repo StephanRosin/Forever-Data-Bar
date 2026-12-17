@@ -33,7 +33,6 @@ local CFG = {
         MINING         = { 0.80, 0.70, 0.35 },  -- ore gold
         SKINNING       = { 0.80, 0.35, 0.30 },  -- raw hide red
         TAILORING      = { 0.45, 0.65, 0.95 },  -- bolt-of-cloth blue
-        FIRST_AID      = { 0.95, 0.95, 0.95 },  -- bandage white
         COOKING        = { 0.95, 0.75, 0.45 },  -- warm bread
         FISHING        = { 0.35, 0.70, 0.90 },  -- water blue
         UNKNOWN        = { 0.55, 0.55, 0.60 },
