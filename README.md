@@ -2,7 +2,7 @@
 
 One thin strip (or up to four) across the top or bottom of the screen for WoW: Forever:
 experience (with XP per hour, time to the next level and unspent talents),
-gold, durability, bags, the clock, FPS and latency, up to four professions and four
+gold, durability, bags, the clock, FPS and latency, up to five professions and four
 reputations, and other addons' LibDataBroker feeds. Five columns, five designs, eight themes (beta), your own
 accent colour. Options from the gear on the bar or `/fdb`; English, German, Spanish and French.
 
@@ -27,3 +27,9 @@ The optional price lookup ships English and German item names. Regenerate
 them with `tools/make_auction_names <catalog.json>` from a WoWAH export
 (array of item ID, English name, German name). Prices always come from the
 player's scan. Other client languages and missing names use the item API.
+
+Profession tooltips use the [WoW Forever trainer guides](https://www.wow-professions.com/forever/first-aid-trainers)
+and the [Forever rank overview](https://wowforeverclasses.com/articles/expert-artisan-trainers-wow-forever).
+The addon includes trainer locations and localized names adapted from
+What's Training? Recipe Sources (Camelot, MIT license in `TrainingData.lua`).
+No trainer addon is required.

@@ -5,7 +5,7 @@ local S = Settings.Get
 --[[---------------------------------------------------------------------------
 DataBar.lua -- one thin strip across the screen, at its top or bottom edge:
 experience ("75% to level 33" over a hairline), gold, durability, bags, the
-clock, up to four professions (icon, name, value, hairline) and the four
+clock, up to five professions (icon, name, value, hairline) and the four
 reputations if wanted, and Forever Themes' theme while that addon is loaded.
 Each part sits in one of five columns, shifted by its
 own X.
@@ -429,8 +429,11 @@ local function ShowProfTooltip(self)
     ns.Tip:SetOwner(self, TipSide(self))
     ns.Tip:AddLine(ns.Data.ProfessionLabel(d), 1, 1, 1)
     ns.Tip:AddDoubleLine(L.TIP_RANK, ("%d / %d"):format(d.rank, d.maxRank), 0.8, 0.8, 0.8, 1, 1, 1)
-    local remaining = math.max(0, d.maxRank - d.rank)
-    ns.Tip:AddDoubleLine(L.TIP_TO_CAP, tostring(remaining), 0.8, 0.8, 0.8, 1, 1, 1)
+    local training = ns.Training.AddTooltip(d)
+    if not training then
+        local remaining = math.max(0, d.maxRank - d.rank)
+        ns.Tip:AddDoubleLine(L.TIP_TO_CAP, tostring(remaining), 0.8, 0.8, 0.8, 1, 1, 1)
+    end
     if S("dataBarSkillUps") then
         local key = d.prof and d.prof.key
         if ns.Gathering.Has(key) then
@@ -443,6 +446,10 @@ local function ShowProfTooltip(self)
     DataBar.AddTimed(d.prof and d.prof.key)
     if self.spellOffset then ns.Tip:AddLine(L.TIP_CLICK_OPEN, 0.4, 0.8, 1) end
     ns.Tip:Show()
+    if training and ns.Training.Pending(d) then
+        ns.Training.Acknowledge(d)
+        DataBar.UpdateProfOutline()
+    end
 end
 
 local function HideTooltip(self) ns.Tooltip.HideFor(self) end
@@ -1115,8 +1122,6 @@ local function Build()
     frame.clock = clock
 
     frame.profBox, frame.repBox = NewGroup(), NewGroup()
-    frame.profOutline = CreateFrame("Frame", nil, frame.profBox)
-    frame.profOutline:Hide()
     frame.profs, frame.reps = {}, {}
     for i = 1, ns.CFG.NUM_SLOTS do frame.profs[i] = BuildEntry(frame.profBox, i, OpenProf, ShowProfTooltip, "dataBarProfs") end
     for i = 1, ns.CFG.NUM_REP_SLOTS do frame.reps[i] = BuildEntry(frame.repBox, i, ClickRep, ShowRepTooltip, "dataBarReps") end
@@ -1700,24 +1705,43 @@ local function FillRep(b, d, design, x)
         d.rank / math.max(1, d.maxRank), icon)
 end
 
--- One non-interactive outline follows the visible entry, including in icons-only mode.
-function DataBar.UpdateProfOutline()
-    if not frame then return end
-    local outline, active = frame.profOutline, ns.Crafts.activeLine
-    local entry
-    for _, b in ipairs(frame.profs) do
-        if active and b:IsShown() and b.skillLine == active then entry = b; break end
-    end
-    if not entry then return outline:Hide() end
+-- Each capped entry can pulse independently. An open profession keeps
+-- its steady outline when the pointer acknowledges the reminder.
+local function Pulse(outline)
+    outline:SetAlpha(0.6 + 0.4 * math.sin(GetTime() * 4))
+end
 
+local function ProfOutline(entry, active, pending)
+    local outline = entry.outline
+    if not active and not pending then
+        if outline then
+            outline:SetScript("OnUpdate", nil)
+            outline:Hide()
+        end
+        return
+    end
+    if not outline then
+        outline = CreateFrame("Frame", nil, entry)
+        outline:SetPoint("CENTER", entry, "CENTER")
+        entry.outline = outline
+    end
     -- On a very thin bar leave the full height for the icon and the line.
     local height = S("dataBarHeight")
     local inset = height > entry:GetHeight() + 2 * CFG.PROF_OUTLINE_INSET and CFG.PROF_OUTLINE_INSET or 0
-    outline:ClearAllPoints()
-    outline:SetPoint("CENTER", entry, "CENTER")
     outline:SetSize(entry:GetWidth() + 2 * CFG.PROF_OUTLINE_PAD, height - 2 * inset)
     ns.ThemeArt.PaintRims(outline, ns.Themes.IconColor(), 1)
+    outline:SetScript("OnUpdate", pending and Pulse or nil)
+    if pending then Pulse(outline) else outline:SetAlpha(1) end
     outline:Show()
+end
+
+function DataBar.UpdateProfOutline()
+    if not frame then return end
+    local active = ns.Crafts.activeLine
+    for _, b in ipairs(frame.profs) do
+        local visible = b:IsShown() and b.data
+        ProfOutline(b, visible and active and b.skillLine == active, visible and ns.Training.Pending(b.data))
+    end
 end
 
 function DataBar.UpdateProfessions()

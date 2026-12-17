@@ -17,6 +17,13 @@ function Auction.Available()
     return API() ~= nil or type(ForeverLootFinderDB) == "table"
 end
 
+local function LootScan()
+    local prices = type(ForeverLootFinderDB) == "table" and ForeverLootFinderDB.prices
+    if type(prices) ~= "table" then return end
+    local scan = prices[(GetRealmName() or "?") .. "-" .. (UnitFactionGroup("player") or "?")]
+    if type(scan) == "table" and type(scan.items) == "table" then return scan end
+end
+
 -- Auctionator v1 exposes prices and age, but no list of items. Only enumerate
 -- numeric keys in its active database. A missing index still permits ID lookups.
 local function Source()
@@ -24,14 +31,13 @@ local function Source()
     local keys = api and Auctionator.Database and Auctionator.Database.db
     if type(keys) ~= "table" then keys = nil end
     if api and keys and next(keys) then return keys, api end
-    local prices = ForeverLootFinderDB and ForeverLootFinderDB.prices
-    local scan = type(prices) == "table" and prices[(GetRealmName() or "?") .. "-" .. (UnitFactionGroup("player") or "?")]
-    if type(scan) == "table" and type(scan.items) == "table" then return scan.items, nil, scan.at end
+    local scan = LootScan()
+    if scan then return scan.items, nil, scan.at end
     return keys, api
 end
 
 local function Age(at)
-    if type(at) ~= "number" then return "—" end
+    if type(at) ~= "number" then return nil end
     local seconds = math.max(0, time() - at)
     if seconds < 3600 then return L.AUCTION_MIN:format(math.floor(seconds / 60)) end
     if seconds < 86400 then return L.AUCTION_HOURS:format(math.floor(seconds / 3600)) end
@@ -41,11 +47,10 @@ end
 function Auction.SourceText()
     local _, api, at = Source()
     if api then return "Auctionator" end
-    return "Forever Loot Finder" .. (at and "  ·  " .. Age(at) or "")
+    return "Forever Loot Finder" .. (type(at) == "number" and "  ·  " .. Age(at) or "")
 end
 
-function Auction.Price(id)
-    local keys, api, at = Source()
+local function ReadPrice(id, keys, api, at)
     local price, age
     if api then
         local ok, value = pcall(api.GetAuctionPriceByItemID, ADDON, id)
@@ -61,7 +66,33 @@ function Auction.Price(id)
         price, age = keys and keys[id], Age(at)
     end
     if type(price) ~= "number" or price <= 0 then return nil, "—" end
-    return price, age or "—"
+    return price, age
+end
+
+function Auction.Price(id)
+    local price, age, err = ReadPrice(id, Source())
+    return price, age or "—", err
+end
+
+-- A single item tooltip has no search index. Try both saved sources without
+-- changing the source, prices or status of an open auction window.
+function Auction.LookupPrice(id)
+    local api = API()
+    if api then
+        local price, age = ReadPrice(id, nil, api)
+        if price then return price, age end
+    end
+    local scan = LootScan()
+    if scan then return ReadPrice(id, scan.items, nil, scan.at) end
+end
+
+function Auction.Money(price)
+    if not price then return "—" end
+    if C_CurrencyInfo and C_CurrencyInfo.GetCoinTextureString then
+        return C_CurrencyInfo.GetCoinTextureString(price, 12)
+    end
+    local g, s, c = math.floor(price / 10000), math.floor(price / 100) % 100, price % 100
+    return (g > 0 and g .. "g " or "") .. (s > 0 and s .. "s " or "") .. (c > 0 and c .. "c" or "")
 end
 
 function Auction.Favorites()

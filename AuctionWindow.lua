@@ -21,15 +21,6 @@ local function Label(parent, align)
     return fs
 end
 
-local function Money(price)
-    if not price then return "—" end
-    if C_CurrencyInfo and C_CurrencyInfo.GetCoinTextureString then
-        return C_CurrencyInfo.GetCoinTextureString(price, 12)
-    end
-    local g, s, c = math.floor(price / 10000), math.floor(price / 100) % 100, price % 100
-    return (g > 0 and g .. "g " or "") .. (s > 0 and s .. "s " or "") .. (c > 0 and c .. "c" or "")
-end
-
 local function Cells(parent)
     return { Label(parent), Label(parent, "RIGHT"), Label(parent, "RIGHT") }
 end
@@ -46,7 +37,7 @@ local function Fill(cells, id, heading, size)
             cells[1]:SetTextColor(r, g, b)
         end
         cells[1]:SetText(("|T%s:%d|t  %s"):format(C_Item.GetItemIconByID(id) or 134400, size + 3, A.Name(id)))
-        cells[2]:SetText(Money(price))
+        cells[2]:SetText(A.Money(price))
         cells[3]:SetText(age)
     else
         cells[1]:SetText(heading)

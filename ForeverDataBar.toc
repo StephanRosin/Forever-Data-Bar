@@ -25,6 +25,8 @@ Data.lua
 Crafts.lua
 Timed.lua
 Gathering.lua
+TrainingData.lua
+Training.lua
 Xp.lua
 CharInfo.lua
 Currencies.lua

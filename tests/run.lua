@@ -482,8 +482,9 @@ do
         GetFilteredRecipeIDs = function() return {} end,
     }
     local function selected()
-        local outline = f.profOutline
-        if outline and outline:IsShown() then return select(2, outline:GetPoint("CENTER")) end
+        for _, b in ipairs(f.profs) do
+            if b.outline and b.outline:IsShown() then return b end
+        end
     end
     local function update(event)
         M.Fire(event)
@@ -493,8 +494,8 @@ do
     update("TRADE_SKILL_SHOW")
     check("open by name, empty recipe list and skill-ups disabled", selected(), first)
     check("open below cap: still green", first.icon._vertex[1], ns.CFG.COLORS.ALCHEMY[1])
-    check("outline spans the full entry", f.profOutline:GetWidth() > first:GetWidth(), true)
-    check("outline in theme colour", f.profOutline.rims[1]._texColor[1], ns.Themes.IconColor()[1])
+    check("outline spans the full entry", first.outline:GetWidth() > first:GetWidth(), true)
+    check("outline in theme colour", first.outline.rims[1]._texColor[1], ns.Themes.IconColor()[1])
     check("no recipe scan just for an outline", ns.Crafts.Known(first.skillLine), false)
     info = { parentProfessionID = aid.skillLine }
     update("TRADE_SKILL_LIST_UPDATE")
@@ -531,6 +532,9 @@ do
     Settings.Set("dataBarSkillUps", nil)
     Settings.Set("dataBarProfColours", nil)
 end
+
+section("Training at the current profession cap")
+dofile("training.lua")(ns, M, check, near)
 
 section("Skill-ups")
 do
