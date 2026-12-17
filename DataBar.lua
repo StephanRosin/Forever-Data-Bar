@@ -31,7 +31,8 @@ local CFG = {
     ADD_PLUS = 5,           -- the reputation's "+"
     CLOCK_INTERVAL = 1,     -- seconds between clock checks
     TRACK = { 0.12, 0.12, 0.12 },   -- the empty part of a line (white at 12 %)
-    CAP_COLOR = { 0.89, 0.71, 0.29 },  -- at the cap: time for the trainer
+    PROF_OUTLINE_PAD = 6,   -- horizontal room inside the selected profession's outline
+    PROF_OUTLINE_INSET = 1, -- stay inside the bar's top and bottom edges
     REST_ALPHA = 0.35,
     EDGE_ALPHA = 0.7,
     SEGMENT_GAP = { 0, 0, 0, 0.85 },
@@ -1114,6 +1115,8 @@ local function Build()
     frame.clock = clock
 
     frame.profBox, frame.repBox = NewGroup(), NewGroup()
+    frame.profOutline = CreateFrame("Frame", nil, frame.profBox)
+    frame.profOutline:Hide()
     frame.profs, frame.reps = {}, {}
     for i = 1, ns.CFG.NUM_SLOTS do frame.profs[i] = BuildEntry(frame.profBox, i, OpenProf, ShowProfTooltip, "dataBarProfs") end
     for i = 1, ns.CFG.NUM_REP_SLOTS do frame.reps[i] = BuildEntry(frame.repBox, i, ClickRep, ShowRepTooltip, "dataBarReps") end
@@ -1435,10 +1438,7 @@ end
 
 -- An entry's own colour, nil: the accent's (FillEntry).
 local function ProfColour(d)
-    if d.rank >= d.maxRank then return CFG.CAP_COLOR end
-    -- Data assigns UNKNOWN to unrecognised skills. Skills without a tint
-    -- (First Aid) use the theme's separate icon and line colours.
-    if S("dataBarProfColours") then return ns.CFG.COLORS[d.key] end
+    if d.rank < d.maxRank and S("dataBarProfColours") then return ns.CFG.COLORS[d.key] end
     return nil
 end
 
@@ -1700,12 +1700,33 @@ local function FillRep(b, d, design, x)
         d.rank / math.max(1, d.maxRank), icon)
 end
 
+-- One non-interactive outline follows the visible entry, including in icons-only mode.
+function DataBar.UpdateProfOutline()
+    if not frame then return end
+    local outline, active = frame.profOutline, ns.Crafts.activeLine
+    local entry
+    for _, b in ipairs(frame.profs) do
+        if active and b:IsShown() and b.skillLine == active then entry = b; break end
+    end
+    if not entry then return outline:Hide() end
+
+    -- On a very thin bar leave the full height for the icon and the line.
+    local height = S("dataBarHeight")
+    local inset = height > entry:GetHeight() + 2 * CFG.PROF_OUTLINE_INSET and CFG.PROF_OUTLINE_INSET or 0
+    outline:ClearAllPoints()
+    outline:SetPoint("CENTER", entry, "CENTER")
+    outline:SetSize(entry:GetWidth() + 2 * CFG.PROF_OUTLINE_PAD, height - 2 * inset)
+    ns.ThemeArt.PaintRims(outline, ns.Themes.IconColor(), 1)
+    outline:Show()
+end
+
 function DataBar.UpdateProfessions()
     if not frame then return end
     local datas = {}
     local shown = ns.Data.Professions()
     for i = 1, ns.CFG.NUM_SLOTS do datas[i] = shown[i] end
     FillPart(frame.profBox, frame.profs, datas, S("dataBarProfs"), FillProf)
+    DataBar.UpdateProfOutline()
 end
 
 function DataBar.UpdateReps()

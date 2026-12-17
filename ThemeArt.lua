@@ -185,8 +185,6 @@ function ThemeArt.BuildWindow(frame, titleBar)
     frame.themeBack:SetAllPoints(frame)
     frame.bodyFill = frame:CreateTexture(nil, "BACKGROUND", nil, -7)
     frame.bodyFill:SetAllPoints(frame)
-    frame.rims = {}
-    for i = 1, 4 do frame.rims[i] = frame:CreateTexture(nil, "BORDER", nil, 1) end
     titleBar.fill = titleBar:CreateTexture(nil, "BACKGROUND")
     titleBar.fill:SetAllPoints(titleBar)
     titleBar.wedge = titleBar:CreateTexture(nil, "OVERLAY", nil, 6)
@@ -289,11 +287,15 @@ function ThemeArt.TitleStart(height)
     return ThemeArt.TextStart(height)
 end
 
-local function paintRims(rims, frame, c, size)
+function ThemeArt.PaintRims(frame, c, size)
+    if not frame.rims then
+        frame.rims = {}
+        for i = 1, 4 do frame.rims[i] = frame:CreateTexture(nil, "BORDER", nil, 1) end
+    end
     local sides = { { "TOPLEFT", "TOPRIGHT", "SetHeight" }, { "BOTTOMLEFT", "BOTTOMRIGHT", "SetHeight" },
         { "TOPLEFT", "BOTTOMLEFT", "SetWidth" }, { "TOPRIGHT", "BOTTOMRIGHT", "SetWidth" } }
     for i, side in ipairs(sides) do
-        local t = rims[i]
+        local t = frame.rims[i]
         t:ClearAllPoints()
         t:SetPoint(side[1], frame, side[1], 0, 0)
         t:SetPoint(side[2], frame, side[2], 0, 0)
@@ -348,7 +350,7 @@ function ThemeArt.StyleWindow(frame, titleBar)
         local Style = ns.Style.COLORS
         frame.themeBack:Hide()
         frame.bodyFill:SetColorTexture(unpack(Style.bg))
-        paintRims(frame.rims, frame, CLASSIC_RIM, 1)
+        ThemeArt.PaintRims(frame, CLASSIC_RIM, 1)
         titleBar.fill:SetColorTexture(unpack(Style.panel))
         titleBar.fill:Show()
         titleBar.wedge:Hide()
@@ -360,7 +362,7 @@ function ThemeArt.StyleWindow(frame, titleBar)
     paintBack(frame.themeBack, art)
     local bg = S("dataBarBgColor")
     frame.bodyFill:SetColorTexture(bg[1], bg[2], bg[3], S("dataBarAlpha") / 100)
-    paintRims(frame.rims, frame, ns.Themes.Rim(art) or { 0, 0, 0, 1 }, ThemeArt.WindowRim())
+    ThemeArt.PaintRims(frame, ns.Themes.Rim(art) or { 0, 0, 0, 1 }, ThemeArt.WindowRim())
     if art.strip then titleBar.fill:SetColorTexture(unpack(art.strip)) end
     titleBar.fill:SetShown(art.strip ~= nil)
     paintWedge(titleBar.wedge, titleBar, art, titleBar:GetHeight())

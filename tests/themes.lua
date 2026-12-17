@@ -288,10 +288,21 @@ return function(ns, M, check, ROOT)
     Settings.Set("dataBarProfColours", true)
     check("pitwall orange: a profession's own colour kept", rgb(f.profs[1].icon._vertex) ~= "1,0.541,0", true)
     local aid = f.profs[3]
-    check("first aid: the icon follows Pitwall's wedge", rgb(aid.icon._vertex), rgb(Themes.IconColor()))
+    check("first aid below cap: bandage white", rgb(aid.icon._vertex), "0.95,0.95,0.95")
+    check("first aid below cap: line matches", rgb(aid.line.glow._texColor), rgb(ns.CFG.COLORS.FIRST_AID))
+    -- A colour change rescans the skill list. Set the rank at the source.
+    local skill
+    for _, row in ipairs(M.state.skills) do if row[1] == "First Aid" then skill = row end end
+    local rank = skill[4]
+    skill[4] = aid.data.maxRank
+    ns.Data.Refresh()
+    check("first aid at cap: the icon follows Pitwall's wedge", rgb(aid.icon._vertex), rgb(Themes.IconColor()))
     check("first aid: the line follows the accent", rgb(aid.line.glow._texColor), accent())
     Themes.SetColor("RED")
     check("first aid: changing the theme colour updates the icon", rgb(aid.icon._vertex), "0.882,0.024,0")
+    skill[4] = rank
+    ns.Data.Refresh()
+    check("first aid below a new cap: white again", rgb(aid.icon._vertex), "0.95,0.95,0.95")
     Settings.Set("dataBarProfColours", false)
     check("pitwall red: icons in the wedge's red", rgb(f.gear.icon._vertex), "0.882,0.024,0")
     -- Every icon accent readable on its backdrop (back, else the black

@@ -465,6 +465,73 @@ do
 end
 
 
+section("Open profession")
+do
+    local f = ns.DataBar.frame
+    local first, aid = f.profs[1], f.profs[3]
+    local rank = aid.data.rank
+    aid.data.rank = aid.data.maxRank
+    Settings.Set("dataBarSkillUps", false)
+    Settings.Set("dataBarProfColours", true)
+    local info = { professionID = 0, professionName = "Alchemy" }
+    ProfessionsFrame = CreateFrame("Frame")
+    local page = CreateFrame("Frame", nil, ProfessionsFrame)
+    ProfessionsFrame.CraftingPage = page
+    C_TradeSkillUI = {
+        GetBaseProfessionInfo = function() return info end,
+        GetFilteredRecipeIDs = function() return {} end,
+    }
+    local function selected()
+        local outline = f.profOutline
+        if outline and outline:IsShown() then return select(2, outline:GetPoint("CENTER")) end
+    end
+    local function update(event)
+        M.Fire(event)
+        M.RunTimers()
+    end
+    check("closed: no outline", selected(), nil)
+    update("TRADE_SKILL_SHOW")
+    check("open by name, empty recipe list and skill-ups disabled", selected(), first)
+    check("open below cap: still green", first.icon._vertex[1], ns.CFG.COLORS.ALCHEMY[1])
+    check("outline spans the full entry", f.profOutline:GetWidth() > first:GetWidth(), true)
+    check("outline in theme colour", f.profOutline.rims[1]._texColor[1], ns.Themes.IconColor()[1])
+    check("no recipe scan just for an outline", ns.Crafts.Known(first.skillLine), false)
+    info = { parentProfessionID = aid.skillLine }
+    update("TRADE_SKILL_LIST_UPDATE")
+    check("switch to a capped profession", selected(), aid)
+    check("open at cap: still theme colour", aid.icon._vertex[1], ns.Themes.IconColor()[1])
+    Settings.Set("dataBarProfColours", false)
+    check("outline independent of profession colours", selected(), aid)
+    Settings.Set("dataBarProfs", false)
+    check("no outline for hidden professions", selected(), nil)
+    Settings.Set("dataBarProfs", nil)
+    check("restored on showing professions", selected(), aid)
+    page:Hide()
+    check("overview clears selection", selected(), nil)
+    page:Show()
+    page:GetScript("OnShow")(page)
+    M.RunTimers()
+    check("return from overview without a new cast", selected(), aid)
+    C_TradeSkillUI.IsTradeSkillLinked = function() return true end
+    update("TRADE_SKILL_SHOW")
+    check("no outline for a linked profession", selected(), nil)
+    C_TradeSkillUI.IsTradeSkillLinked = nil
+    info = { professionID = 0 }
+    C_TradeSkillUI.GetFilteredRecipeIDs = function() return { 42 } end
+    C_TradeSkillUI.GetProfessionInfoByRecipeID = function(id)
+        if id == 42 then return { professionID = first.skillLine } end
+    end
+    update("TRADE_SKILL_DATA_SOURCE_CHANGED")
+    check("identify by recipe when ids and names are missing", selected(), first)
+    M.Fire("TRADE_SKILL_LIST_UPDATE")
+    update("TRADE_SKILL_CLOSE")
+    check("closing before the pending refresh clears the outline", selected(), nil)
+    ProfessionsFrame, C_TradeSkillUI = nil, nil
+    aid.data.rank = rank
+    Settings.Set("dataBarSkillUps", nil)
+    Settings.Set("dataBarProfColours", nil)
+end
+
 section("Skill-ups")
 do
     local D, C, f = ns.DataBar, ns.Crafts, ns.DataBar.frame

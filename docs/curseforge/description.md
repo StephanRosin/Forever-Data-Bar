@@ -1,6 +1,6 @@
 **Summary**
 
-One thin strip across the top or bottom of the screen: experience, gold, durability, bags, clock, up to four professions and four reputations, in five column slots. Five designs, your own accent colour and font, click a part to open its window.
+One thin strip across the top or bottom of the screen: experience, gold, durability, bags, clock, up to five professions and four reputations, in five column slots. Five designs, your own accent colour and font, click a part to open its window.
 
 ---
 
@@ -17,7 +17,7 @@ Need more room? Set up to four bars, each at the top or bottom of the screen; ba
 - **Durability**: your worst equipped item in %, yellow below 50, red below 25; the tooltip names it.
 - **Bags** shows used and total slots. Outside combat, click to open the backpack or Shift-click to toggle all bags (default modifier).
 - **Clock**, with the **micro menu** around it in its own icons, half on each side: character, professions, spellbook, talents, legacy, quest log, guild, group finder, and collections if you like. They click Blizzard's own buttons, so the windows open cleanly, in combat too.
-- **Professions**: up to four, each with its icon, name, skill and a thin line. At the skill cap the line turns gold: time for the trainer. Click to open the profession window.
+- **Professions**: up to five, each with its icon, name, skill and a thin line. Professions use their own colours until they reach the skill cap, then switch to your theme colours. A border marks the profession currently open. Click to open its window.
 - **Reputations**: up to four, each with its standing as an icon, its name and a thin line. Eight icon sets from grim to beaming: faces (round, coin, features only), wolf turning dog, a little monster, weather, a heart and a growing plant; or the short standing as a letter ("F" for Friendly, "H" for Honored). Left-click a faction to change it or right-click to open the reputation tab. Use **+** to fill an empty slot. In compact mode, right-click **Reputation** to change or clear any of the four slots. Left-click opens the reputation tab.
 - **Prices** appears automatically with Auctionator or Forever Loot Finder. Hover for a table of your favorites with saved unit prices and their age. Left-click to search by name (two letters), ID or Shift-click an item while the search box has focus. In combat click the field to type. A click on a row adds or removes a favorite. Right-click Prices for the full list. Prices come from saved scans. An item missing from the current scan keeps its place with a dash.
 - **FPS and latency** (off by default): frames per second and your home latency; the tooltip adds the world latency.

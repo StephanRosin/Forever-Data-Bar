@@ -33,11 +33,14 @@ end
 function Crafts.OpenLine(firstRecipe)
     local api = C_TradeSkillUI
     local infos = {}
-    for _, ask in ipairs({ api.GetBaseProfessionInfo, api.GetChildProfessionInfo,
-        api.GetProfessionInfoByRecipeID and firstRecipe and function() return api.GetProfessionInfoByRecipeID(firstRecipe) end }) do
-        local ok, info = pcall(ask)
+    local function read(fn, ...)
+        if not fn then return end
+        local ok, info = pcall(fn, ...)
         if ok and type(info) == "table" then infos[#infos + 1] = info end
     end
+    read(api.GetBaseProfessionInfo)
+    read(api.GetChildProfessionInfo)
+    if firstRecipe then read(api.GetProfessionInfoByRecipeID, firstRecipe) end
     for _, info in ipairs(infos) do
         local line = knownLine(info.parentProfessionID) or knownLine(info.professionID)
         if line then return line end
@@ -59,13 +62,17 @@ end
 -- Whether this profession was ever read.
 function Crafts.Known(skillLine) return skillLine ~= nil and store()[skillLine] ~= nil end
 
+local function ownProfession(api)
+    return api and not (api.IsNPCCrafting and api.IsNPCCrafting())
+        and not (api.IsTradeSkillLinked and api.IsTradeSkillLinked())
+        and not (api.IsTradeSkillGuild and api.IsTradeSkillGuild())
+        and not (api.IsTradeSkillGuildMember and api.IsTradeSkillGuildMember())
+end
+
 -- Reads the open profession window into the store; true when it did.
 function Crafts.Scan()
     local api = C_TradeSkillUI
-    if not (api and api.GetFilteredRecipeIDs and api.GetRecipeInfo) then return false end
-    -- Someone else's (a link, an NPC) is not ours.
-    if api.IsNPCCrafting and api.IsNPCCrafting() then return false end
-    if api.IsTradeSkillLinked and api.IsTradeSkillLinked() then return false end
+    if not (ownProfession(api) and api.GetFilteredRecipeIDs and api.GetRecipeInfo) then return false end
     local ids = api.GetFilteredRecipeIDs() or {}
     if #ids == 0 then return false end
     local skillLine = Crafts.OpenLine(ids[1])
@@ -125,12 +132,56 @@ function Crafts.SkillUps(skillLine, rank)
     return list
 end
 
+-- Selection follows the actual crafting page, not the last bar click. Switching
+-- to the overview can hide this page without closing the trade skill.
+local watchedPage, queued
+
+local function setActive(line)
+    if Crafts.activeLine == line then return end
+    Crafts.activeLine = line
+    ns.DataBar.UpdateProfOutline()
+end
+
+local function clearActive()
+    queued = false
+    setActive(nil)
+end
+
+local function refreshActive()
+    if not queued then return end
+    queued = false
+    local page = ProfessionsFrame and ProfessionsFrame.CraftingPage
+    if page and page ~= watchedPage then
+        page:HookScript("OnHide", clearActive)
+        page:HookScript("OnShow", Crafts.QueueSelection)
+        watchedPage = page
+    end
+    local api = C_TradeSkillUI
+    if not (page and page:IsVisible() and ownProfession(api)) then return setActive(nil) end
+    local line = Crafts.OpenLine()
+    if not line and api.GetFilteredRecipeIDs then
+        local ids = api.GetFilteredRecipeIDs()
+        if ids and ids[1] then line = Crafts.OpenLine(ids[1]) end
+    end
+    setActive(line)
+end
+
+-- Blizzard may still be loading its frame when TRADE_SKILL_SHOW arrives.
+function Crafts.QueueSelection()
+    if queued then return end
+    queued = true
+    C_Timer.After(0, refreshActive)
+end
+
 local pending
 local events = CreateFrame("Frame")
-for _, e in ipairs({ "TRADE_SKILL_SHOW", "TRADE_SKILL_LIST_UPDATE", "BAG_UPDATE_DELAYED" }) do
+for _, e in ipairs({ "TRADE_SKILL_SHOW", "TRADE_SKILL_LIST_UPDATE", "TRADE_SKILL_DATA_SOURCE_CHANGED",
+    "TRADE_SKILL_CLOSE", "BAG_UPDATE_DELAYED" }) do
     pcall(events.RegisterEvent, events, e)
 end
 events:SetScript("OnEvent", function(_, event)
+    if event == "TRADE_SKILL_CLOSE" then return clearActive() end
+    if event ~= "BAG_UPDATE_DELAYED" then Crafts.QueueSelection() end
     if not ns.Settings.Get("dataBarSkillUps") then return end
     if event == "BAG_UPDATE_DELAYED" then
         if ns.DataBar then ns.DataBar.UpdateProfessions() end
