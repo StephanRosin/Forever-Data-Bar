@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 24 24"><!-- auction prices: rising chart, tinted in game -->
+<path fill="none" stroke="#fff" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" d="M2.5 3v18h19M6 14l4.5-5 4 4 6-7"/>
+<path fill="#fff" d="m15 4 7-.5-.3 7.3Z"/>
+</svg>

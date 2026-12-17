@@ -679,6 +679,25 @@ DataBar.STATS = {
         end,
         click = function() ns.GoldWindow.Toggle() end,
     },
+    AUCTION = {
+        icon = "StatAuction",
+        value = function()
+            if ns.Auction.Available() then return S("dataBarAuctionIconOnly") and "" or L.DATABAR_PART_AUCTION end
+        end,
+        tip = function(self)
+            TipOwner(self)
+            ns.Tip:AddLine(L.DATABAR_PART_AUCTION, 1, 1, 1)
+            ns.AuctionWindow.FavoriteTable()
+            ns.Tip:AddLine(ns.Auction.SourceText(), 0.8, 0.8, 0.8)
+            ns.Tip:AddLine(L.AUCTION_CLICKS, 0.4, 0.8, 1)
+            ns.Tip:Show()
+        end,
+        anyButton = true,
+        click = function(self, button)
+            HideTooltip(self)
+            ns.AuctionWindow.Toggle(button == "RightButton")
+        end,
+    },
     DURA = {
         icon = "StatDurability",
         value = function()
@@ -1197,6 +1216,7 @@ DataBar.PARTS = {
     { id = "REPS", key = "dataBarReps" },
     { id = "CHAR", key = "dataBarChar" },
     { id = "CURRENCY", key = "dataBarCurrency" },
+    { id = "AUCTION", key = "dataBarAuction" },
     { id = "HEARTH", key = "dataBarHearth" },
     { id = "PERF", key = "dataBarPerf" },
     { id = "THEME", key = "dataBarTheme" },

@@ -52,6 +52,7 @@ Settings.DEFAULTS = {
     -- Which values: per character (CharInfo.Chosen).
     dataBarChar = false, dataBarCharColumn = 4, dataBarCharX = 0,
     -- Currencies and marks (Currencies.lua), each kind switched on its own; and the hearthstone.
+    dataBarAuction = true, dataBarAuctionColumn = 4, dataBarAuctionX = 0, dataBarAuctionIconOnly = false,
     dataBarCurrency = false, dataBarCurrencyColumn = 2, dataBarCurrencyX = 0,
     dataBarCurHonor = true, dataBarCurFavor = true, dataBarCurReal = true, dataBarCurShards = true, dataBarCurMarks = true,
     dataBarCurZero = true,      -- currencies and shards at 0 too (the marks only when held)
@@ -77,7 +78,7 @@ Settings.DEFAULTS = {
 -- A part may have a font of its own: <part key>FontOwn, …Font, …FontSize,
 -- …FontColor (see DataBar.PARTS).
 Settings.FONT_PARTS = { "dataBarXp", "dataBarGold", "dataBarDura", "dataBarBags", "dataBarClock",
-    "dataBarProfs", "dataBarReps", "dataBarChar", "dataBarCurrency", "dataBarHearth", "dataBarTimed", "dataBarPerf", "dataBarTheme" }
+    "dataBarProfs", "dataBarReps", "dataBarChar", "dataBarCurrency", "dataBarAuction", "dataBarHearth", "dataBarTimed", "dataBarPerf", "dataBarTheme" }
 Settings.FONT_SIZES = { 8, 20 }
 -- Within a column: the smaller order further left; the same order keeps DataBar.PARTS'.
 Settings.ORDER_RANGE, Settings.ORDER_DEFAULT = { 1, 20 }, 10
@@ -97,7 +98,7 @@ Settings.RANGES = {
     dataBarXpWidth = { 80, 800 },
     dataBarProfsWidth = { 40, 400 }, dataBarRepsWidth = { 40, 400 },
     dataBarAlpha = { 0, 100 },
-    dataBarXpX = { -2000, 2000 }, dataBarGoldX = { -2000, 2000 },
+    dataBarXpX = { -2000, 2000 }, dataBarGoldX = { -2000, 2000 }, dataBarAuctionX = { -2000, 2000 },
     dataBarDuraX = { -2000, 2000 }, dataBarBagsX = { -2000, 2000 }, dataBarClockX = { -2000, 2000 },
     dataBarProfsX = { -2000, 2000 }, dataBarRepsX = { -2000, 2000 }, dataBarThemeX = { -2000, 2000 },
     dataBarCharX = { -2000, 2000 }, dataBarCurrencyX = { -2000, 2000 }, dataBarHearthX = { -2000, 2000 },
@@ -225,11 +226,31 @@ function Settings.KeepForExisting()
     end
 end
 
+-- Keep an existing cluster of compact parts together on first load.
+local function PlacePrices(set)
+    if set.dataBarAuctionColumn or not (set.dataBarRepsCompact and set.dataBarCurrencyCompact) then return end
+    if set.dataBarRepsColumn ~= set.dataBarCurrencyColumn or set.dataBarRepsBar ~= set.dataBarCurrencyBar then return end
+    set.dataBarAuctionColumn = set.dataBarRepsColumn
+    set.dataBarAuctionBar = set.dataBarRepsBar
+    set.dataBarAuctionOrder = set.dataBarCurrencyOrder
+end
+
+function Settings.PlacePricesOnce()
+    local db = ns.DB()
+    if db.kept.dataBarAuction then return end
+    PlacePrices(db)
+    for _, set in pairs(db.themeSets or {}) do
+        if type(set) == "table" then PlacePrices(set) end
+    end
+    db.kept.dataBarAuction = true
+end
+
 local events = CreateFrame("Frame")
 events:RegisterEvent("ADDON_LOADED")
 events:SetScript("OnEvent", function(self, _, name)
     if name ~= ADDON then return end
     self:UnregisterEvent("ADDON_LOADED")
     Settings.KeepForExisting()
+    Settings.PlacePricesOnce()
     Settings.Changed(nil)
 end)

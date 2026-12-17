@@ -1156,6 +1156,9 @@ do
     MenuUtil = saved
 end
 
+section("Auction prices")
+dofile("auction.lua")(ns, M, check)
+
 section("Only SavedVariables, nothing private")
 for _, f in ipairs(tocFiles()) do
     local src = io.open(ROOT .. "/" .. f):read("*a")

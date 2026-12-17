@@ -608,8 +608,8 @@ local function dataBarPartRows()
         rows[#rows + 1] = column
         rows[#rows + 1] = order
         rows[#rows + 1] = x
-        if part.id == "THEME" then
-            local iconOnly = check("dataBarThemeIconOnly", "OPT_DATABAR_THEME_ICON_ONLY")
+        if part.id == "THEME" or part.id == "AUCTION" then
+            local iconOnly = check(part.key .. "IconOnly", "OPT_DATABAR_THEME_ICON_ONLY")
             iconOnly.enabled = column.enabled
             rows[#rows + 1] = iconOnly
         end
