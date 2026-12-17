@@ -22,3 +22,8 @@ The themes (textures, fonts, colours) come from the embedded library LibForeverT
 `Libs/LibForeverThemes` (source: https://github.com/StephanRosin/ForeverThemes, copied in with
 its `tools/sync`). Its fonts in `Media/Fonts` are under the SIL Open Font License (see `OFL.txt`
 and `FONTS.txt` there).
+
+The optional price lookup ships English and German item names. Regenerate
+them with `tools/make_auction_names <catalog.json>` from a WoWAH export
+(array of item ID, English name, German name). Prices always come from the
+player's scan. Other client languages and missing names use the item API.

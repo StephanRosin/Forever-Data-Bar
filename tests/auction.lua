@@ -38,6 +38,14 @@ return function(ns, M, check)
     local focused
     function f.edit:SetFocus() focused = true end
     function f.edit:ClearFocus() focused = false end
+    ForeverLootFinderDB.prices = { ["Test-Alliance"] = { items = { [14342] = 55000, [14155] = 78000 } } }
+    local cold = A.Index()
+    check("cold search before first load", A.Search(cold, "mooncloth")[1], 14342)
+    check("partial names only from active scan", #A.Search(cold, "mooncl"), 2)
+    check("no requests for catalog items", #cold.queue, 0)
+    check("catalog display without client cache", A.Name(14342), "Mooncloth")
+    check("no catalog copy in saved variables", ns.AccountDB().auctionNames[14342], nil)
+    check("no matching price outside scan", A.Price(14138), nil)
     local scan = { at = time() - 900, items = { [1] = 9900, [2] = 11122, [3] = 1, [4] = 1000 } }
     ForeverLootFinderDB.prices = { ["Test-Alliance"] = scan, ["Test-Horde"] = { items = { [2] = 800 } } }
     local money, age = A.Price(2)

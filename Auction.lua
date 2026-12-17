@@ -1,12 +1,12 @@
 local ADDON, ns = ...
 local L = ns.L
 local Auction = {}
+ns.Auction = Auction
 local MAX_ITEM_ID = 2147483647
 
 local function Secret(value)
     return issecretvalue and issecretvalue(value)
 end
-ns.Auction = Auction
 
 local function API()
     local api = Auctionator and Auctionator.API and Auctionator.API.v1
@@ -86,13 +86,23 @@ local function Names()
     return db.auctionNames
 end
 
+-- Build the active locale's table on first use. Keep it out of SavedVariables.
+local catalog
+local function Catalog()
+    if not catalog then
+        catalog = ns.LoadAuctionNames and ns.LoadAuctionNames() or {}
+        ns.LoadAuctionNames = nil
+    end
+    return catalog
+end
+
 function Auction.Name(id)
     local names = Names()
-    if not names[id] then
-        local name = C_Item.GetItemNameByID(id)
-        if not Secret(name) then names[id] = name end
-    end
-    return names[id] or ("item:" .. id)
+    local name = names[id] or Catalog()[id]
+    if name then return name end
+    name = C_Item.GetItemNameByID(id)
+    if not Secret(name) and name then names[id] = name; return name end
+    return "item:" .. id
 end
 
 local lower = strlower or string.lower
@@ -103,18 +113,19 @@ end
 
 function Auction.Index()
     local keys, api = Source()
+    local known = Catalog()
     local index = { keys = keys, names = Names(), words = {}, queue = {}, waiting = {}, missing = api and not keys }
     for key in pairs(keys or {}) do
         local id = tonumber(key)
         if id and id > 0 and id <= MAX_ITEM_ID and id == math.floor(id) then
-            local name = index.names[id]
-            if name then Remember(index, id, name) else index.queue[#index.queue + 1] = id end
+            local name = index.names[id] or known[id]
+            if name then index.words[id] = lower(name) else index.queue[#index.queue + 1] = id end
         end
     end
     return index
 end
 
--- Small batches on first use. Never query the item API in the text search.
+-- Small batches for names outside the bundled catalog. Never query the item API in the text search.
 local BATCH, REQUESTS = 250, 12
 function Auction.Advance(index)
     local requests = 0

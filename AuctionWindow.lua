@@ -136,7 +136,7 @@ local function Results()
     local busy = #f.index.queue > 0 or next(f.index.waiting)
     local noScan = not busy and not next(f.index.words) and not f.index.missing
     f.message:SetText(err or (f.index.missing and L.AUCTION_ID_ONLY) or (noScan and L.AUCTION_SCAN)
-        or (busy and L.AUCTION_LOADING) or L.AUCTION_STAR)
+        or (busy and not favorites and #matches == 0 and L.AUCTION_LOADING) or L.AUCTION_STAR)
     f.empty:SetText(favorites and L.AUCTION_EMPTY or L.AUCTION_NONE)
     f.empty:SetShown(#matches == 0 and (favorites or (not noScan and not busy and not f.index.missing)))
     f.source:SetText(A.SourceText())
