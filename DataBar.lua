@@ -423,6 +423,11 @@ function DataBar.ProfValue(rank, skillUps)
     return tostring(rank)
 end
 
+-- Lower caps can still be raised by learning the next profession rank.
+local function AtFinalCap(d)
+    return d.maxRank >= 300 and d.rank >= d.maxRank
+end
+
 local function ShowProfTooltip(self)
     local d = self.data
     if not d then return end
@@ -430,11 +435,11 @@ local function ShowProfTooltip(self)
     ns.Tip:AddLine(ns.Data.ProfessionLabel(d), 1, 1, 1)
     ns.Tip:AddDoubleLine(L.TIP_RANK, ("%d / %d"):format(d.rank, d.maxRank), 0.8, 0.8, 0.8, 1, 1, 1)
     local training = ns.Training.AddTooltip(d)
-    if not training then
+    if not training and not AtFinalCap(d) then
         local remaining = math.max(0, d.maxRank - d.rank)
         ns.Tip:AddDoubleLine(L.TIP_TO_CAP, tostring(remaining), 0.8, 0.8, 0.8, 1, 1, 1)
     end
-    if S("dataBarSkillUps") then
+    if S("dataBarSkillUps") and not AtFinalCap(d) then
         local key = d.prof and d.prof.key
         if ns.Gathering.Has(key) then
             DataBar.AddGathering(key == "MINING" and L.TIP_GATHER_VEINS or L.TIP_GATHER_HERBS, ns.Gathering.Nodes(key, d.rank, d.maxRank))
@@ -1683,7 +1688,7 @@ end
 local function FillProf(b, d, design, x)
     b.skillLine, b.spellOffset = ns.Data.ProfessionInfo(d.name)
     local file = DataBar.ICONS[d.key]
-    local skillUps = S("dataBarSkillUps") and #ns.Crafts.SkillUps(b.skillLine, d.rank) or 0
+    local skillUps = S("dataBarSkillUps") and not AtFinalCap(d) and #ns.Crafts.SkillUps(b.skillLine, d.rank) or 0
     return FillEntry(b, design, x, ProfColour(d), ns.Data.ProfessionLabel(d), DataBar.ProfValue(d.rank, skillUps),
         d.rank / math.max(1, d.maxRank), file and (CFG.MEDIA .. file) or (d.prof and d.prof.icon))
 end

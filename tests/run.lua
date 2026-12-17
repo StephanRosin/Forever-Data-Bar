@@ -593,6 +593,22 @@ do
     M.Fire("TRADE_SKILL_LIST_UPDATE")
     M.RunTimers()
     check("skill-ups: grey now, dropped", #C.SkillUps(profID), 1)
+    local rank, cap = first.data.rank, first.data.maxRank
+    local function at(value, limit)
+        first.data.rank, first.data.maxRank = value, limit
+        D.UpdateProfessions()
+        return first.value:GetText()
+    end
+    check("skill-ups: intermediate cap keeps its count", at(225, 225):find("+1", 1, true) ~= nil, true)
+    check("skill-ups: one point left", at(299, 300):find("+1", 1, true) ~= nil, true)
+    check("skill-ups: final cap shows rank alone", at(300, 300), "300")
+    GameTooltip._lines = {}
+    first:GetScript("OnEnter")(first)
+    local tip = table.concat(GameTooltip._lines, "\n")
+    check("skill-ups: no recipe suggestions at 300/300", tip:find(ns.L.TIP_SKILLUPS, 1, true), nil)
+    check("skill-ups: no next cap at 300/300", tip:find(ns.L.TIP_TO_CAP, 1, true), nil)
+    first:GetScript("OnLeave")(first)
+    at(rank, cap)
     -- Another player's profession (a link) or an NPC's is not read.
     C_TradeSkillUI.IsNPCCrafting = function() return true end
     check("skill-ups: NPC crafting not read", C.Scan(), false)
