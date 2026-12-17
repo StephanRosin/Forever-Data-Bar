@@ -38,7 +38,7 @@ local Ledger = {}
 ns.GoldLedger = Ledger
 
 -- Seconds (GetTime) a change and the event explaining it may lie apart.
-local WINDOW = { LOOT = 2, QUEST = 5, REPAIR = 5, AH_FEES = 3, AH_BUY = 3, AH_SALE = 30 }
+local WINDOW = { LOOT = 2, QUEST = 5, REPAIR = 5, RIDING = 3, AH_FEES = 3, AH_BUY = 3, AH_SALE = 30 }
 -- A frame counts as open this long after it closed: the taxi map closes
 -- before the fare is taken, the loot window before the coins arrive.
 local CLOSE_GRACE = 1.5
@@ -49,6 +49,13 @@ local ANY = math.huge
 -- Booking and claims
 -- -----------------------------------------------------------------------------
 local open, recent, claims = {}, {}, {}
+local trainerVisit
+
+-- Keep riding lessons and payments together even when changing trainers
+-- within the claim window. Other sources can span multiple interactions.
+local function Visit(source)
+    if source == "TRAINING" then return trainerVisit end
+end
 
 local function Now() return GetTime() end
 
@@ -99,7 +106,8 @@ function Ledger.Reconcile(now)
     for _, c in ipairs(claims) do
         for _, r in ipairs(recent) do
             if c.amount <= 0 then break end
-            if r.source == c.from and r.amount * c.sign > 0 and math.abs(r.time - c.time) <= WINDOW[c.to] then
+            if r.source == c.from and r.visit == c.visit and r.amount * c.sign > 0
+                and math.abs(r.time - c.time) <= WINDOW[c.to] then
                 local take = math.min(c.amount, math.abs(r.amount))
                 Move(r.day, c.sign > 0 and "inc" or "out", c.from, c.to, take)
                 r.amount = r.amount - take * c.sign
@@ -118,7 +126,7 @@ function Ledger.Book(day, delta, now)
     now = now or Now()
     local source = Ledger.Classify(delta, now)
     Add(day, source, delta)
-    recent[#recent + 1] = { day = day, source = source, amount = delta, time = now }
+    recent[#recent + 1] = { day = day, source = source, amount = delta, time = now, visit = Visit(source) }
     Ledger.Reconcile(now)
     return source
 end
@@ -127,12 +135,13 @@ end
 -- sign +1 for money in, -1 for money out.
 function Ledger.Claim(to, from, sign, amount, now)
     now = now or Now()
-    claims[#claims + 1] = { to = to, from = from, sign = sign, amount = amount or ANY, time = now }
+    claims[#claims + 1] = { to = to, from = from, sign = sign, amount = amount or ANY, time = now, visit = Visit(from) }
     Ledger.Reconcile(now)
 end
 
 -- For the tests: forget the changes and claims in flight.
 function Ledger.Forget()
+    trainerVisit = nil
     for k in pairs(open) do open[k] = nil end
     for i = #recent, 1, -1 do recent[i] = nil end
     for i = #claims, 1, -1 do claims[i] = nil end
@@ -351,7 +360,42 @@ if C_AuctionHouse then
     end
 end
 
+-- Forever's trainer type does not distinguish riding instructors. Match a
+-- newly learned rank to its actual charge, including any reputation discount.
+local RIDING_SKILL = 762
+local RIDING_SPELLS = { [33388] = 75, [33391] = 150 }
+
+local function RidingRank()
+    if not (C_SkillInfo and C_SkillInfo.GetSkillLineInfoByID) then return nil end
+    local ok, info = pcall(C_SkillInfo.GetSkillLineInfoByID, RIDING_SKILL)
+    if not ok or (issecretvalue and (issecretvalue(info) or (info and issecretvalue(info.rank)))) then return nil end
+    return info and info.rank or 0
+end
+
+-- The skill and spell events can arrive in either order for the same lesson.
+local function CheckRiding(now, learned)
+    if not trainerVisit or not IsOpen("TRAINER", now) then return end
+    -- An unreadable baseline cannot prove an increase. The learned spell
+    -- still identifies the lesson even without access to the skill API.
+    if not learned and not trainerVisit.rank then return end
+    local rank = learned or RidingRank()
+    if rank ~= 75 and rank ~= 150 then return end
+    if rank <= (trainerVisit.rank or 0) then return end
+    trainerVisit.rank = rank
+    Ledger.Claim("RIDING", "TRAINING", -1, ANY, now)
+    ns.GoldWindow.Update()
+end
+
 local handlers = {
+    TRAINER_SHOW = function() trainerVisit = { rank = RidingRank() } end,
+    TRAINER_UPDATE = function(now) CheckRiding(now) end,
+    SKILL_LINES_CHANGED = function(now) CheckRiding(now) end,
+    CHAT_MSG_SKILL = function(now) CheckRiding(now) end,
+    LEARNED_SPELL_IN_SKILL_LINE = function(now, spellID)
+        if issecretvalue and issecretvalue(spellID) then return end
+        local rank = RIDING_SPELLS[spellID]
+        if rank then CheckRiding(now, rank) end
+    end,
     MAIL_SHOW = function() for k = #inFlight, 1, -1 do inFlight[k] = nil end end,
     MAIL_INBOX_UPDATE = function(now) Land(now) end,
     PLAYER_INTERACTION_MANAGER_FRAME_HIDE = function(now, kind)

@@ -46,7 +46,7 @@ local TITLE_SIZE_ADD, BIG_SIZE_ADD = 3, 9
 local UNDERLINE_H, CROSS_SIZE, CROSS_ANGLE = 2, 12, math.pi / 4
 local TAB_MIN_W, RANGE_W = 70, 64
 local MUTED_ALPHA = 0.6
-local SOURCE_ROWS, ITEM_ROWS, OVERVIEW_ITEMS = 8, 12, 3
+local SOURCE_ROWS, ITEM_ROWS, OVERVIEW_ITEMS = 10, 12, 3
 local ITEM_COLUMNS = { SOLD = 60, BOUGHT = 60, PROFIT = 96 }   -- widths from the right, fixed
 local TILES_PER_ROW = 3
 

@@ -13,7 +13,7 @@ Each part can be shown or hidden, put into one of five columns (1 = left edge, 3
 
 Need more room? Set up to four bars, each at the top or bottom of the screen; bars at the same edge stack. With more than one bar, every part (and every Data Broker feed) gets a **Bar** choice, and each bar has its own five columns.
 - **Experience**: "75% to level 33" over a thin line, the rested part shown faint. If you like, XP per hour and the time to the next level, left or right of it. While you have unspent talent points, a pulsing **Talents** appears beside it; click it to open the talent tree.
-- **Gold**.
+- **Gold**. Click to view income and expenses. Riding lessons appear separately from other training when the addon detects a new riding rank.
 - **Durability**: your worst equipped item in %, yellow below 50, red below 25; the tooltip names it.
 - **Bags** shows used and total slots. Outside combat, click to open the backpack or Shift-click to toggle all bags (default modifier).
 - **Clock**, with the **micro menu** around it in its own icons, half on each side: character, professions, spellbook, talents, legacy, quest log, guild, group finder, and collections if you like. They click Blizzard's own buttons, so the windows open cleanly, in combat too.

@@ -92,6 +92,70 @@ return function(ns, M, check)
     fire("TRADE_CLOSED")
     check("trainer and trade", sides(day), "inc:TRADE=1000 out:TRAINING=900")
 
+    -- Riding: the charge can precede or follow the actual rank change.
+    local oldSkills, rank = C_SkillInfo, 75
+    C_SkillInfo = { GetSkillLineInfoByID = function(id)
+        if id == 762 and rank then return { rank = rank } end
+    end }
+    day = fresh()
+    fire("TRAINER_SHOW")
+    Ledger.Book(day, -9000000)
+    fire("SKILL_LINES_CHANGED")
+    check("price alone does not identify riding", day.out.TRAINING, 9000000)
+    rank = 150
+    fire("CHAT_MSG_SKILL")
+    fire("LEARNED_SPELL_IN_SKILL_LINE", 33391)
+    fire("SKILL_LINES_CHANGED")
+    Ledger.Book(day, -1200)
+    check("one riding lesson despite repeated events", sides(day), "inc: out:RIDING=9000000,TRAINING=1200")
+    rank = nil
+    day = fresh()
+    fire("TRAINER_SHOW")
+    rank = 75
+    fire("SKILL_LINES_CHANGED")
+    fire("TRAINER_CLOSED")
+    wait(0.5)
+    Ledger.Book(day, -850000)
+    check("first riding rank before discounted payment", day.out.RIDING, 850000)
+    day = fresh()
+    fire("TRAINER_SHOW")
+    Ledger.Book(day, -25000)
+    fire("TRAINER_CLOSED")
+    fire("TRAINER_SHOW")
+    fire("LEARNED_SPELL_IN_SKILL_LINE", 33391)
+    Ledger.Book(day, -10000000)
+    check("riding cannot claim another trainer's money", sides(day), "inc: out:RIDING=10000000,TRAINING=25000")
+    day = fresh()
+    fire("TRAINER_SHOW")
+    fire("LEARNED_SPELL_IN_SKILL_LINE", 33391)
+    fire("TRAINER_CLOSED")
+    fire("TRAINER_SHOW")
+    Ledger.Book(day, -1700)
+    check("no pending lesson at a new trainer", day.out.TRAINING, 1700)
+    day = fresh()
+    fire("TRAINER_SHOW")
+    Ledger.Book(day, -1100)
+    wait(5)
+    fire("LEARNED_SPELL_IN_SKILL_LINE", 33391)
+    check("late riding event leaves previous spending alone", day.out.TRAINING, 1100)
+    day = fresh()
+    C_SkillInfo.GetSkillLineInfoByID = function() error("unavailable") end
+    fire("TRAINER_SHOW")
+    C_SkillInfo.GetSkillLineInfoByID = function() return { rank = 150 } end
+    fire("TRAINER_UPDATE")
+    Ledger.Book(day, -750)
+    check("unreadable baseline is not a rank increase", day.out.TRAINING, 750)
+    C_SkillInfo = nil
+    day = fresh()
+    fire("TRAINER_SHOW")
+    Ledger.Book(day, -900000)
+    fire("LEARNED_SPELL_IN_SKILL_LINE", 33388)
+    check("spell identifies riding without skill API", day.out.RIDING, 900000)
+    C_SkillInfo = oldSkills
+    -- Drain the skill refresh and its deferred font layout.
+    M.RunTimers()
+    M.RunTimers()
+
     -- Auction house: a purchase, and a deposit near a new auction.
     day = fresh()
     fire("AUCTION_HOUSE_SHOW")
@@ -267,7 +331,7 @@ return function(ns, M, check)
     check("90 days: older sources too", inc[1].source, "AH_SALE")
     check("last keys: today first", G.LastKeys(now, 2)[2], "2026-11-18")
     for _, source in ipairs({ "LOOT", "QUEST", "VENDOR_SALE", "VENDOR_BUY", "REPAIR", "AH_SALE", "AH_BUY", "AH_FEES",
-        "MAIL", "TRADE", "TRAINING", "FLIGHT", "OTHER" }) do check("source label " .. source, ns.L["GOLD_SRC_" .. source] ~= nil, true) end
+        "MAIL", "TRADE", "TRAINING", "RIDING", "FLIGHT", "OTHER" }) do check("source label " .. source, ns.L["GOLD_SRC_" .. source] ~= nil, true) end
 
     -- Through PLAYER_MONEY: Gold.lua books the change.
     Ledger.Forget()
@@ -326,6 +390,16 @@ return function(ns, M, check)
     for _, row in ipairs(flow.income) do if row.label:GetText() == ns.L.GOLD_SRC_VENDOR_SALE then sale = row end end
     check("flow: vendor sale listed", sale and sale.value:GetText(), "+0g 3s")
     check("flow: in green", sale.value._textColor[2] > sale.value._textColor[1], true)
+    local savedOut = today.out
+    today.out = { RIDING = 9000000, TRAINING = 10000, AH_BUY = 1, AH_FEES = 2, MAIL = 3, TRADE = 4,
+        VENDOR_BUY = 5, REPAIR = 6, FLIGHT = 7, OTHER = 8 }
+    W.Fill()
+    check("flow: riding listed separately", flow.expenses[1].label:GetText(), ns.L.GOLD_SRC_RIDING)
+    check("flow: other training still present", flow.expenses[2].label:GetText(), ns.L.GOLD_SRC_TRAINING)
+    check("flow: even the tenth expense is visible", flow.expenses[10].label:GetText(), ns.L.GOLD_SRC_AH_BUY)
+    check("flow: riding counted once", flow.tiles[2].value:GetText(), G.Signed(-9010036))
+    today.out = savedOut
+    W.Fill()
     flow.ranges[1]:GetScript("OnClick")(flow.ranges[1])
     check("range: stored", ForeverDataBarDB.goldWindow.range, 7)
     check("range: underlined", flow.ranges[1].underline:IsShown() and not flow.ranges[2].underline:IsShown(), true)
