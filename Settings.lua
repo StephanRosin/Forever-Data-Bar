@@ -60,6 +60,7 @@ Settings.DEFAULTS = {
     -- Crafts with a long cooldown (Timed.lua): those the character can make.
     dataBarTimed = true, dataBarTimedColumn = 2, dataBarTimedX = 0,
     dataBarTimedGap = 8,        -- between two of them
+    dataBarTimedInstances = true, dataBarInstanceWarn = true, dataBarInstanceReady = true,
     -- Frames per second and the home latency.
     dataBarPerf = false, dataBarPerfColumn = 5, dataBarPerfX = 0,
     -- Forever Themes' central theme: shows only while that addon is loaded.

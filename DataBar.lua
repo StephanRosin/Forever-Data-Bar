@@ -821,18 +821,31 @@ DataBar.STATS = {
             ns.Tip:Show()
         end,
     },
-    -- Crafts with a long cooldown this character can make (Timed.lua): each in its game icon, ready or the time left.
+    -- Known cooldowns (Timed.lua) followed by the hourly dungeon limit.
     TIMED = {
-        slots = ns.Timed.LIST,
+        slots = ns.Timed.SLOTS,
         slotGap = "dataBarTimedGap",
-        slotOn = function(e) return ns.Timed.Can(e) ~= nil end,
-        slotIcon = ns.Timed.Icon,
-        slotText = function(e) return ns.Timed.Text(ns.Timed.EntryLeft(e)), true end,
-        slotColour = function(e) return ns.Timed.EntryLeft(e) == 0 and READY_COLOUR or nil end,
-        value = function() return #ns.Timed.Shown() > 0 and "" or nil end,
-        -- One tooltip per craft, for the slot under the cursor (BuildStat).
+        slotOn = function(e)
+            if e == ns.Instances then return e.Visible() end
+            return ns.Timed.Can(e) ~= nil
+        end,
+        slotIcon = function(e)
+            if e == ns.Instances then return "Interface\\Icons\\INV_Misc_PocketWatch_01" end
+            return ns.Timed.Icon(e)
+        end,
+        slotText = function(e)
+            if e == ns.Instances then return e.Text(), true end
+            return ns.Timed.Text(ns.Timed.EntryLeft(e)), true
+        end,
+        slotColour = function(e)
+            if e == ns.Instances then return e.Colour() end
+            return ns.Timed.EntryLeft(e) == 0 and READY_COLOUR or nil
+        end,
+        value = function() return (ns.Instances.Visible() or #ns.Timed.Shown() > 0) and "" or nil end,
+        -- One tooltip per slot under the cursor (BuildStat).
         slotTip = function(owner, e)
             TipOwner(owner)
+            if e == ns.Instances then return e.Tooltip() end
             local left = ns.Timed.EntryLeft(e)
             local c = left == 0 and READY_COLOUR or WHITE
             ns.Tip:AddDoubleLine(("|T%s:16|t %s"):format(ns.Timed.Icon(e), ns.Timed.Name(e)),
@@ -847,7 +860,7 @@ DataBar.STATS = {
         -- The slot under the cursor opens its recipe (a spell to cast has its secure button, PlaceCastClick).
         click = function(self)
             local _, e = DataBar.SlotAt(self)
-            if e then return ns.Timed.Open(e) end
+            if e and e ~= ns.Instances then return ns.Timed.Open(e) end
         end,
     },
     -- Frames per second and the home latency; the world's in the tooltip.
@@ -962,6 +975,9 @@ local function FillSlots(g, def, colour)
             local text, readable = def.slotText(item)
             if readable then plain[#plain + 1] = text end
             slot.width = Measure(g.measure, readable and text or def.slotSample(item), not readable and slot.width or nil)
+            if item.steady then
+                slot.width = math.max(slot.width, Measure(g.measure, (text:gsub("%d", "0"))))
+            end
             slot.from, slot.to = x, x + size + gap + slot.width   -- for a click on one slot
             slot.text:SetText(text)
             local c = def.slotColour and def.slotColour(item) or colour
@@ -1006,6 +1022,7 @@ local function BuildStat(id)
         end)
         g:SetScript("OnLeave", function(self)
             self:SetScript("OnUpdate", nil)
+            self.tipSlot = nil
             HideTooltip(self)
         end)
     else
@@ -1339,8 +1356,8 @@ function DataBar.PlaceCastClick()
         return
     end
     castPending = false
-    local index, entry
-    for i, e in ipairs(ns.Timed.LIST) do if e.cast then index, entry = i, e end end
+    local index = ns.Timed.CAST_INDEX
+    local entry = ns.Timed.LIST[index]
     local slot = index and g.slots[index]
     local id = entry and ns.Timed.Can(entry)
     if not castClick then
@@ -1846,9 +1863,19 @@ function DataBar.UpdateStats()
     if moved then DataBar.Layout() end
     -- The cast slot moves with the times before it, the part's width not always.
     local timed = frame.parts.TIMED
-    local from = timed and timed:IsShown() and timed.slots and timed.slots[#timed.slots].from
+    local from = timed and timed:IsShown() and timed.slots and timed.slots[ns.Timed.CAST_INDEX].from
     if not moved and from ~= frame.castFrom then DataBar.PlaceCastClick() end
     frame.castFrom = from
+    -- Refresh the open countdown together with the bar, keeping its anchor.
+    if timed and ns.Timed.SLOTS[timed.tipSlot] == ns.Instances and ns.Tooltip.Active():IsOwned(timed) then
+        if timed:IsShown() and ns.Instances.Visible() then
+            ns.Tip:ClearLines()
+            ns.Instances.Tooltip()
+        else
+            timed.tipSlot = nil
+            ns.Tooltip.HideFor(timed)
+        end
+    end
 end
 
 -- -----------------------------------------------------------------------------
@@ -2002,10 +2029,12 @@ for _, e in ipairs({ "PLAYER_LOGIN", "PLAYER_XP_UPDATE", "UPDATE_EXHAUSTION", "P
 end
 events:SetScript("OnEvent", function(_, event)
     if event == "PLAYER_LOGIN" then
+        ns.Instances.Tick(true)
         DataBar.Apply()
         -- Buffs, gear and talents all move the combat values: read them each second, as the character window does.
         -- The hearthstone's time left, the frame rate and the latency tick as well.
         C_Timer.NewTicker(1, function()
+            ns.Instances.Tick()
             if S("dataBarChar") or S("dataBarHearth") or S("dataBarTimed") or S("dataBarPerf") then DataBar.UpdateStats() end
         end)
     elseif event == "PLAYER_REGEN_DISABLED" or event == "PLAYER_REGEN_ENABLED" then

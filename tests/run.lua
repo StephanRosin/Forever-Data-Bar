@@ -1021,6 +1021,9 @@ do
     ForeverDataBarChar.timed = nil
 end
 
+section("Hourly instance limit")
+dofile("instances.lua")(ns, M, check)
+
 section("Part descriptions")
 for _, part in ipairs(ns.DataBar.PARTS) do
     check("description for " .. part.id, ns.L["OPT_PART_DESC_" .. part.id] ~= "OPT_PART_DESC_" .. part.id, true)

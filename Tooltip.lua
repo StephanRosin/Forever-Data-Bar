@@ -81,6 +81,8 @@ local function Clear(f)
     for _, fn in ipairs(f.cleared) do fn(f) end
 end
 
+Own.ClearLines = Clear
+
 function Own:SetOwner(owner, anchor)
     Clear(self)
     self.owner, self.anchor = owner, anchor

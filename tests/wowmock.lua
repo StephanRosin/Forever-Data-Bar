@@ -164,7 +164,8 @@ GameTooltip = newWidget("GameTooltip")
 GameTooltipText = { GetFont = function() return "Fonts\\FRIZQT__.TTF", 12 end }
 function GameTooltip:AddLine(t) self._lines = self._lines or {}; self._lines[#self._lines + 1] = t end
 function GameTooltip:AddDoubleLine(a, b) self._lines = self._lines or {}; self._lines[#self._lines + 1] = a .. "|" .. b end
-function GameTooltip:SetOwner()
+function GameTooltip:SetOwner() self:ClearLines() end
+function GameTooltip:ClearLines()
     self._lines = {}
     local cleared = self:GetScript("OnTooltipCleared")
     if cleared then cleared(self) end

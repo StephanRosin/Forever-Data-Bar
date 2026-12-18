@@ -32,8 +32,14 @@ Timed.LIST = {
     -- Dedicated Study (SpellCooldowns: category 23 h): no profession, no recipe; cast from the bar.
     { key = "STUDY", art = "TimedStudy", spells = { 1225469 }, cast = true },
 }
+-- The last slot belongs only to the bar, never to a profession or spell.
+Timed.SLOTS = { unpack(Timed.LIST) }
+Timed.SLOTS[#Timed.SLOTS + 1] = ns.Instances
 Timed.IDS = {}
-for _, e in ipairs(Timed.LIST) do for _, id in ipairs(e.spells or {}) do Timed.IDS[id] = true end end
+for i, e in ipairs(Timed.LIST) do
+    if e.cast then Timed.CAST_INDEX = i end
+    for _, id in ipairs(e.spells or {}) do Timed.IDS[id] = true end
+end
 
 local function seen()
     local char = ns.CharDB()

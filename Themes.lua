@@ -149,7 +149,7 @@ Themes.SPECS.GLASS_HD.look.dataBarAlpha = 60
 -- the gold records are data, not settings.
 -- The Theme part's switch too: hiding it under one theme hides it under all.
 local META = { language = true, theme = true, themeSets = true, themeColors = true, kept = true,
-    goldChars = true, goldItems = true, goldWindow = true, auctionFavorites = true, auctionNames = true, dataBarTheme = true }
+    instanceRuns = true, goldChars = true, goldItems = true, goldWindow = true, auctionFavorites = true, auctionNames = true, dataBarTheme = true }
 Themes.META = META
 
 -- The theme colours are the library's (Lib.COLORS, read at use), the same in

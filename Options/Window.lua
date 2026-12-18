@@ -641,6 +641,16 @@ local function dataBarPartRows()
             local gap = num("dataBarTimedGap", "OPT_DATABAR_TIMED_GAP")
             gap.enabled = on
             rows[#rows + 1] = gap
+            local instances = check("dataBarTimedInstances", "OPT_INSTANCE_SHOW")
+            local warn = check("dataBarInstanceWarn", "OPT_INSTANCE_WARN")
+            local ready = check("dataBarInstanceReady", "OPT_INSTANCE_READY")
+            instances.enabled = on
+            warn.enabled = function() return on() and S("dataBarTimedInstances") end
+            ready.enabled = warn.enabled
+            rows[#rows + 1] = instances
+            rows[#rows + 1] = { type = "text", label = "OPT_INSTANCE_HINT", height = 40 }
+            rows[#rows + 1] = warn
+            rows[#rows + 1] = ready
         end
         if part.id == "CHAR" then
             for _, stat in ipairs(ns.CharInfo.STATS) do

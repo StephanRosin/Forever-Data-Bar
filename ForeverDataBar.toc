@@ -23,6 +23,7 @@ Media.lua
 Themes.lua
 Data.lua
 Crafts.lua
+Instances.lua
 Timed.lua
 Gathering.lua
 TrainingData.lua
