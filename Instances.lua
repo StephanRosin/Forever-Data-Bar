@@ -4,7 +4,7 @@ local Instances = { art = "TimedInstances", steady = true }
 ns.Instances = Instances
 
 -- Forever, November 20 hotfix. Raid saves are separate. The game does not
--- expose the rolling dungeon limit, so keep the server time of each entry.
+-- expose the rolling dungeon limit. Estimate it from the last exit per copy.
 local LIMIT, HOUR = 5, 3600
 local AUCTION_PREMIUM = 15
 local GREEN, AMBER, RED = { .3, 1, .3 }, { 1, .68, .14 }, { 1, .32, .28 }
@@ -16,11 +16,45 @@ local function clock(seconds)
     return ("%02d:%02d"):format(math.floor(seconds / 60), seconds % 60)
 end
 
+local function active(run)
+    return current and current.run == run
+end
+
+-- The active copy already occupies a slot, but its hour has not started.
+-- Older entries without an exit timestamp only have their entry time.
+local function expires(run)
+    if active(run) then return math.huge end
+    return (run.left or run.at) + HOUR
+end
+
+local function remaining(run, now)
+    if active(run) then return L.INSTANCE_ACTIVE end
+    return clock(expires(run) - now)
+end
+
+local function earlier(a, b)
+    local first, second = expires(a), expires(b)
+    if first == second then return (a.id or 0) < (b.id or 0) end
+    return first < second
+end
+
+-- 1.35.0 moved runs out of the counter an hour after entry, but kept
+-- their loot until an hour after exit. Restore those slots exactly once.
+local function restoreRecent(runs)
+    for _, run in pairs(runs.recent) do runs[#runs + 1] = run end
+    runs.recent = nil
+    table.sort(runs, earlier)
+    -- The old client may have reported a missing entry that we now know.
+    if runs.blockedUntil and #runs >= LIMIT and expires(runs[#runs - LIMIT + 1]) > runs.blockedUntil - HOUR then
+        runs.blockedUntil = nil
+    end
+end
+
 local function history()
     local db = ns.AccountDB()
     db.instanceRuns = db.instanceRuns or {}
     local runs = db.instanceRuns
-    runs.recent = runs.recent or {}
+    if runs.recent then restoreRecent(runs) end
     runs.totals = runs.totals or {}
     return runs
 end
@@ -47,7 +81,7 @@ function Instances.Text()
     if runs.blockedUntil then return LIMIT .. "/" .. LIMIT .. " · ?" end
     local text = #runs .. "/" .. LIMIT
     if #runs < LIMIT then return text end
-    return text .. " · " .. clock(runs[1].at + HOUR - GetServerTime())
+    return text .. " · " .. remaining(runs[1], GetServerTime())
 end
 
 -- Personal loot only. Use the game client's messages even when the bar is
@@ -190,10 +224,6 @@ local function total(loot)
     return amount
 end
 
-local function active(run)
-    return current and current.run == run
-end
-
 local function lootValue(run)
     if not run.loot then return nil end
     return total(run.loot) + (active(run) and total(current.pending) or 0)
@@ -203,13 +233,6 @@ function Instances.Money(value)
     if not value then return "—" end
     local amount = ns.Auction.Money(value):gsub("%s+$", "")
     return amount ~= "" and amount or "0g"
-end
-
--- A slot expires an hour after entry. The same run may continue well
--- beyond that, including a wipe and re-entry on the same copy.
-local function retire(runs)
-    local run = table.remove(runs, 1)
-    if run.id and run.seconds then runs.recent[run.id] = run end
 end
 
 -- Only visits timed from the start count towards records and averages.
@@ -230,12 +253,8 @@ end
 function Instances.Tick(silent)
     local runs, now = history(), GetServerTime()
     local full = #runs >= LIMIT
-    while runs[1] and runs[1].at + HOUR <= now do retire(runs) end
-    for id, run in pairs(runs.recent) do
-        if not active(run) and (run.left or run.at) + HOUR <= now then
-            include(runs.totals, run)
-            runs.recent[id] = nil
-        end
+    while runs[1] and (#runs > LIMIT or expires(runs[1]) <= now) do
+        include(runs.totals, table.remove(runs, 1))
     end
     if runs.blockedUntil and now >= runs.blockedUntil then runs.blockedUntil = nil end
     if full and #runs < LIMIT and not runs.blockedUntil and not silent and enabled() and S("dataBarInstanceReady") then
@@ -255,14 +274,13 @@ function Instances.Statistics()
         totals[map] = { name = d.name, count = d.count, seconds = d.seconds, value = d.value, best = d.best }
     end
     for _, run in ipairs(runs) do include(totals, run) end
-    for _, run in pairs(runs.recent) do include(totals, run) end
     -- Match the lockout tooltip. Each dungeon gets its earliest slot.
     local now = GetServerTime()
     for i, run in ipairs(runs) do
         local d = totals[run.map]
         if d and not d.slot then
             d.slot = i
-            d.remaining = clock(run.at + HOUR - now)
+            d.remaining = remaining(run, now)
         end
     end
     for map, d in pairs(totals) do
@@ -280,9 +298,8 @@ function Instances.Statistics()
     if not run or not run.seconds then return rows end
     local seconds = run.seconds + math.max(0, now - current.at)
     local value = lootValue(run)
-    local remaining = run.at + HOUR - now
     return rows, { map = run.map, name = run.name, seconds = seconds, value = value, rate = rate(value, seconds),
-        remaining = remaining > 0 and clock(remaining) or nil }
+        remaining = remaining(run, now) }
 end
 
 -- GetInstanceInfo returns an instance map ID, independent of client language.
@@ -328,7 +345,7 @@ local function runTable(runs, now)
         local value = lootValue(run)
         if value then sum = (sum or 0) + value end
         local colour = active(run) and accent or nil
-        local row = ui.TableRow(t, run.name, Instances.Money(value), clock(run.at + HOUR - now), colour, GOLD)
+        local row = ui.TableRow(t, run.name, Instances.Money(value), remaining(run, now), colour, GOLD)
         if not row.icon then
             row.icon = t:CreateTexture(nil, "ARTWORK")
             row.icon:SetPoint("RIGHT", row.name, "LEFT", -ICON_GAP, 0)
@@ -382,19 +399,18 @@ local function record(visit, map, at, copy)
     local runs = history()
     runs.blockedUntil = nil
     -- A successful new entry is stronger evidence than an older estimate.
-    while #runs >= LIMIT do retire(runs) end
+    while #runs >= LIMIT do include(runs.totals, table.remove(runs, 1)) end
     local run = attach(runs, visit, { at = at, name = visit.name, map = map, seconds = 0 })
     runs[#runs + 1] = run
     visit.copy = copy
     if #runs == LIMIT and enabled() and S("dataBarInstanceWarn") then
-        ns.Print(L.INSTANCE_LAST, clock(runs[1].at + HOUR - GetServerTime()))
+        ns.Print(L.INSTANCE_LAST, remaining(runs[1], GetServerTime()))
     end
     return run
 end
 
 local function findRun(visit, reload)
     local runs = history()
-    if visit.id and runs.recent[visit.id] then return runs.recent[visit.id] end
     for i = #runs, 1, -1 do
         local run = runs[i]
         if visit.id and run.id == visit.id then return run end
@@ -425,7 +441,12 @@ local function observe(unit)
     if tonumber(map) ~= current.map or copy == "0" then return end
     watch(false)
     local id, visit = server .. "-" .. copy, current.visit
-    if visit.copy and visit.copy ~= id and current.at + HOUR > GetServerTime() then
+    if visit.copy and visit.copy ~= id then
+        -- The provisional re-entry was a different copy. Restore the old
+        -- slot's previous exit and order before counting the new one.
+        current.run = nil
+        table.sort(history(), earlier)
+        Instances.Tick(true)
         current.run = record(visit, current.map, current.at, id)
         ns.DataBar.UpdateStats()
     end
@@ -437,8 +458,8 @@ local function leave()
     if not current then return end
     settle()
     local now, run = GetServerTime(), current.run
-    if run and run.seconds then
-        run.seconds = run.seconds + math.max(0, now - current.at)
+    if run then
+        if run.seconds then run.seconds = run.seconds + math.max(0, now - current.at) end
         run.left = now
     end
     current.visit.seen = now
@@ -454,7 +475,6 @@ local function zone(login, reload)
     if login or reload then
         local runs = history()
         for _, r in ipairs(runs) do resumePrices(r) end
-        for _, r in pairs(runs.recent) do resumePrices(r) end
     end
     for map, visit in pairs(known) do
         if now - visit.seen >= HOUR and not reload then known[map] = nil end
@@ -472,6 +492,8 @@ local function zone(login, reload)
     end
     visit.seen = now
     current = { map = map, visit = visit, at = now, run = run }
+    -- Re-entering an older copy moves its slot behind all running timers.
+    if run then table.sort(history(), earlier) end
     if visit.copy then current.pending = newLoot() end
     watch(true)
     observe("target")
@@ -479,8 +501,11 @@ end
 
 local function message(text)
     if secret(text) or type(text) ~= "string" then return end
-    if text == TRANSFER_ABORT_TOO_MANY_INSTANCES or text == ERR_TOO_MANY_INSTANCES
-        or text == "You have entered too many instances recently." then
+    local refusal = TRANSFER_ABORT_TOO_MANY_INSTANCES or "You have entered too many instances recently."
+    if text == ERR_TOO_MANY_INSTANCES or text:find(refusal, 1, true)
+        or text:find("You have entered too many instances recently", 1, true) then
+        -- The refusal can arrive before the tick that drops a stale slot.
+        Instances.Tick(true)
         local runs = history()
         -- Unknown entries could expire at any time in the next hour.
         if #runs < LIMIT then runs.blockedUntil = GetServerTime() + HOUR end
@@ -497,7 +522,8 @@ local function message(text)
 end
 
 for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_LEAVING_WORLD", "PLAYER_LOGOUT",
-    "CHAT_MSG_SYSTEM", "UI_ERROR_MESSAGE", "CHAT_MSG_LOOT", "CHAT_MSG_MONEY", "GET_ITEM_INFO_RECEIVED", "ITEM_DATA_LOAD_RESULT" }) do
+    "CHAT_MSG_SYSTEM", "SYSMSG", "UI_ERROR_MESSAGE", "UI_ERROR_POPUP",
+    "CHAT_MSG_LOOT", "CHAT_MSG_MONEY", "GET_ITEM_INFO_RECEIVED", "ITEM_DATA_LOAD_RESULT" }) do
     events:RegisterEvent(event)
 end
 events:SetScript("OnEvent", function(_, event, a, b)
@@ -506,8 +532,8 @@ events:SetScript("OnEvent", function(_, event, a, b)
     elseif event == "CHAT_MSG_LOOT" or event == "CHAT_MSG_MONEY" then collect(event, a)
     elseif event == "GET_ITEM_INFO_RECEIVED" or event == "ITEM_DATA_LOAD_RESULT" then
         if not secret(b) and b ~= false then received(a) end
-    elseif event == "CHAT_MSG_SYSTEM" then message(a)
-    elseif event == "UI_ERROR_MESSAGE" then message(b)
+    elseif event == "CHAT_MSG_SYSTEM" or event == "SYSMSG" then message(a)
+    elseif event == "UI_ERROR_MESSAGE" or event == "UI_ERROR_POPUP" then message(b)
     elseif event == "NAME_PLATE_UNIT_ADDED" then observe(a)
     elseif event == "UPDATE_MOUSEOVER_UNIT" then observe("mouseover")
     else observe("target") end
