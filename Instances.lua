@@ -19,19 +19,16 @@ end
 local function history()
     local db = ns.AccountDB()
     db.instanceRuns = db.instanceRuns or {}
-    return db.instanceRuns
+    local runs = db.instanceRuns
+    runs.recent = runs.recent or {}
+    runs.totals = runs.totals or {}
+    return runs
 end
 
--- Prune on the bar's existing one-second tick, including while the bar is
--- hidden. No notification on login for a lockout that expired offline.
-function Instances.Tick(silent)
-    local runs, now = history(), GetServerTime()
-    local full = #runs >= LIMIT
-    while runs[1] and runs[1].at + HOUR <= now do table.remove(runs, 1) end
-    if runs.blockedUntil and now >= runs.blockedUntil then runs.blockedUntil = nil end
-    if full and #runs < LIMIT and not runs.blockedUntil and not silent and enabled() and S("dataBarInstanceReady") then
-        ns.Print(L.INSTANCE_READY)
-    end
+-- A running client may still have the previous TOC after a UI reload.
+function Instances.ToggleStats()
+    if ns.InstanceWindow then return ns.InstanceWindow.Toggle() end
+    ns.Print(L.INSTANCE_RESTART)
 end
 
 function Instances.Visible()
@@ -133,12 +130,10 @@ local function received(id)
     if not next(pending) then waiting[id] = nil end
 end
 
-local function resumePrices()
-    for _, run in ipairs(history()) do
-        if run.loot then
-            for id, item in pairs(run.loot.items) do
-                if not item.price then loadPrice(item, id) end
-            end
+local function resumePrices(run)
+    if run.loot then
+        for id, item in pairs(run.loot.items) do
+            if not item.price then loadPrice(item, id) end
         end
     end
 end
@@ -195,12 +190,99 @@ local function total(loot)
     return amount
 end
 
+local function active(run)
+    return current and current.run == run
+end
+
 local function lootValue(run)
-    if not run.loot then return "—" end
-    local value = total(run.loot)
-    if current and current.run == run then value = value + total(current.pending) end
+    if not run.loot then return nil end
+    return total(run.loot) + (active(run) and total(current.pending) or 0)
+end
+
+function Instances.Money(value)
+    if not value then return "—" end
     local amount = ns.Auction.Money(value):gsub("%s+$", "")
     return amount ~= "" and amount or "0g"
+end
+
+-- A slot expires an hour after entry. The same run may continue well
+-- beyond that, including a wipe and re-entry on the same copy.
+local function retire(runs)
+    local run = table.remove(runs, 1)
+    if run.id and run.seconds then runs.recent[run.id] = run end
+end
+
+-- Only visits timed from the start count towards records and averages.
+local function include(totals, run)
+    if not run.map or not run.seconds or run.seconds <= 0 or active(run) then return end
+    local value = lootValue(run)
+    local d = totals[run.map] or { count = 0, seconds = 0, value = 0, best = 0 }
+    d.name = run.name
+    d.count = d.count + 1
+    d.seconds = d.seconds + run.seconds
+    d.value = d.value + value
+    d.best = math.max(d.best, value)
+    totals[run.map] = d
+end
+
+-- Prune on the bar's existing one-second tick, including while the bar is
+-- hidden. No notification on login for a lockout that expired offline.
+function Instances.Tick(silent)
+    local runs, now = history(), GetServerTime()
+    local full = #runs >= LIMIT
+    while runs[1] and runs[1].at + HOUR <= now do retire(runs) end
+    for id, run in pairs(runs.recent) do
+        if not active(run) and (run.left or run.at) + HOUR <= now then
+            include(runs.totals, run)
+            runs.recent[id] = nil
+        end
+    end
+    if runs.blockedUntil and now >= runs.blockedUntil then runs.blockedUntil = nil end
+    if full and #runs < LIMIT and not runs.blockedUntil and not silent and enabled() and S("dataBarInstanceReady") then
+        ns.Print(L.INSTANCE_READY)
+    end
+end
+
+local function rate(value, seconds)
+    if seconds > 0 then return math.floor(value * HOUR / seconds + .5) end
+end
+
+-- Combine archived totals with runs still eligible for a re-entry.
+-- A live run gets its own readout, separate from the completed runs.
+function Instances.Statistics()
+    local runs, totals, rows = history(), {}, {}
+    for map, d in pairs(runs.totals) do
+        totals[map] = { name = d.name, count = d.count, seconds = d.seconds, value = d.value, best = d.best }
+    end
+    for _, run in ipairs(runs) do include(totals, run) end
+    for _, run in pairs(runs.recent) do include(totals, run) end
+    -- Match the lockout tooltip. Each dungeon gets its earliest slot.
+    local now = GetServerTime()
+    for i, run in ipairs(runs) do
+        local d = totals[run.map]
+        if d and not d.slot then
+            d.slot = i
+            d.remaining = clock(run.at + HOUR - now)
+        end
+    end
+    for map, d in pairs(totals) do
+        d.map = map
+        d.rate = rate(d.value, d.seconds)
+        d.average = math.floor(d.value / d.count + .5)
+        d.duration = math.floor(d.seconds / d.count + .5)
+        rows[#rows + 1] = d
+    end
+    table.sort(rows, function(a, b)
+        if a.slot == b.slot then return a.name < b.name end
+        return (a.slot or math.huge) < (b.slot or math.huge)
+    end)
+    local run = current and current.run
+    if not run or not run.seconds then return rows end
+    local seconds = run.seconds + math.max(0, now - current.at)
+    local value = lootValue(run)
+    local remaining = run.at + HOUR - now
+    return rows, { map = run.map, name = run.name, seconds = seconds, value = value, rate = rate(value, seconds),
+        remaining = remaining > 0 and clock(remaining) or nil }
 end
 
 -- GetInstanceInfo returns an instance map ID, independent of client language.
@@ -220,7 +302,7 @@ local FOREVER_ICONS = {
     [3001] = "INV_Misc_PlatnumDisks", [3039] = "INV_Misc_Key_13", [3065] = "INV_Hammer_04",
 }
 
-local function icon(map)
+function Instances.Icon(map)
     if FOREVER_ICONS[map] then return "Interface\\Icons\\" .. FOREVER_ICONS[map] end
     return "Interface\\LFGFrame\\LFGIcon-" .. (LFG_ICONS[map] or "Dungeon")
 end
@@ -228,7 +310,7 @@ end
 local GOLD = { 1, .82, .32 }
 local ROW_GAP, ICON_GAP, TOP_GAP = 8, 6, 4
 local ICON_PAD = 1
-local LOOT_WIDTH_SAMPLE = 9999999   -- 999 gold, 99 silver and 99 copper
+Instances.LOOT_WIDTH_SAMPLE = 9999999   -- 999 gold, 99 silver and 99 copper
 Instances.Tables = {}
 
 local function runTable(runs, now)
@@ -239,24 +321,33 @@ local function runTable(runs, now)
     local iconSize, stride = t.size + 2 * ICON_PAD, t.size + ROW_GAP
     t.inset = iconSize + ICON_GAP
     -- Leave room for all three coins. Wider drops still grow the column.
-    t.wMiddle = ui.MeasureText(t.measure, ns.Auction.Money(LOOT_WIDTH_SAMPLE))
+    t.wMiddle = ui.MeasureText(t.measure, ns.Auction.Money(Instances.LOOT_WIDTH_SAMPLE))
     ui.TableRow(t, L.INSTANCE_DUNGEON, L.INSTANCE_LOOT, L.INSTANCE_FREE_IN, accent)
+    local sum
     for _, run in ipairs(runs) do
-        local row = ui.TableRow(t, run.name, lootValue(run), clock(run.at + HOUR - now), nil, GOLD)
+        local value = lootValue(run)
+        if value then sum = (sum or 0) + value end
+        local colour = active(run) and accent or nil
+        local row = ui.TableRow(t, run.name, Instances.Money(value), clock(run.at + HOUR - now), colour, GOLD)
         if not row.icon then
             row.icon = t:CreateTexture(nil, "ARTWORK")
             row.icon:SetPoint("RIGHT", row.name, "LEFT", -ICON_GAP, 0)
         end
         row.icon:SetSize(iconSize, iconSize)
-        row.icon:SetTexture(icon(run.map))
+        row.icon:SetTexture(Instances.Icon(run.map))
         row.icon:Show()
     end
+    local footer = ui.TableRow(t, L.GOLD_TOTAL, Instances.Money(sum), "", accent, GOLD)
+    if footer.icon then footer.icon:Hide() end
     ui.LayoutTable(t, stride, TOP_GAP)
-    t.rule = t.rule or t:CreateTexture(nil, "ARTWORK")
-    t.rule:SetColorTexture(accent[1], accent[2], accent[3], .55)
-    t.rule:SetPoint("TOPLEFT", t, "TOPLEFT", 0, -(TOP_GAP + t.size + ROW_GAP / 2 - 1))
-    t.rule:SetSize(t.width, 1)
-    t.height = TOP_GAP + #runs * stride + t.size + ICON_PAD
+    t.rules = t.rules or { t:CreateTexture(nil, "ARTWORK"), t:CreateTexture(nil, "ARTWORK") }
+    for i, rule in ipairs(t.rules) do
+        local y = TOP_GAP + (i == 1 and 0 or #runs * stride) + t.size + ROW_GAP / 2
+        rule:SetColorTexture(accent[1], accent[2], accent[3], .55)
+        rule:SetPoint("TOPLEFT", t, "TOPLEFT", 0, -y)
+        rule:SetSize(t.width, 1)
+    end
+    t.height = TOP_GAP + (t.count - 1) * stride + t.size + ICON_PAD
     t:SetSize(t.width, t.height)
     ui.Embed(ui.Active(), t)
 end
@@ -267,6 +358,7 @@ function Instances.Tooltip()
     tip:AddDoubleLine(L.INSTANCE_TITLE, Instances.Text(), 1, 1, 1, c[1], c[2], c[3])
     runTable(runs, GetServerTime())
     if runs.blockedUntil then tip:AddLine(L.INSTANCE_UNKNOWN, 1, .68, .14) end
+    tip:AddLine(L.INSTANCE_CLICK, .4, .8, 1)
     tip:Show()
 end
 
@@ -290,8 +382,8 @@ local function record(visit, map, at, copy)
     local runs = history()
     runs.blockedUntil = nil
     -- A successful new entry is stronger evidence than an older estimate.
-    while #runs >= LIMIT do table.remove(runs, 1) end
-    local run = attach(runs, visit, { at = at, name = visit.name, map = map })
+    while #runs >= LIMIT do retire(runs) end
+    local run = attach(runs, visit, { at = at, name = visit.name, map = map, seconds = 0 })
     runs[#runs + 1] = run
     visit.copy = copy
     if #runs == LIMIT and enabled() and S("dataBarInstanceWarn") then
@@ -302,6 +394,7 @@ end
 
 local function findRun(visit, reload)
     local runs = history()
+    if visit.id and runs.recent[visit.id] then return runs.recent[visit.id] end
     for i = #runs, 1, -1 do
         local run = runs[i]
         if visit.id and run.id == visit.id then return run end
@@ -343,7 +436,12 @@ end
 local function leave()
     if not current then return end
     settle()
-    current.visit.seen = GetServerTime()
+    local now, run = GetServerTime(), current.run
+    if run and run.seconds then
+        run.seconds = run.seconds + math.max(0, now - current.at)
+        run.left = now
+    end
+    current.visit.seen = now
     current = nil
     watch(false)
 end
@@ -353,7 +451,11 @@ local function zone(login, reload)
     leave()
     local now, known = GetServerTime(), visits()
     Instances.Tick(login or reload)
-    if login or reload then resumePrices() end
+    if login or reload then
+        local runs = history()
+        for _, r in ipairs(runs) do resumePrices(r) end
+        for _, r in pairs(runs.recent) do resumePrices(r) end
+    end
     for map, visit in pairs(known) do
         if now - visit.seen >= HOUR and not reload then known[map] = nil end
     end

@@ -806,7 +806,8 @@ DataBar.STATS = {
         -- The slot under the cursor opens its recipe (a spell to cast has its secure button, PlaceCastClick).
         click = function(self)
             local _, e = DataBar.SlotAt(self)
-            if e and e ~= ns.Instances then return ns.Timed.Open(e) end
+            if e == ns.Instances then return ns.Instances.ToggleStats() end
+            if e then return ns.Timed.Open(e) end
         end,
     },
     -- Frames per second and the home latency; the world's in the tooltip.
@@ -1981,6 +1982,7 @@ events:SetScript("OnEvent", function(_, event)
         -- The hearthstone's time left, the frame rate and the latency tick as well.
         C_Timer.NewTicker(1, function()
             ns.Instances.Tick()
+            if ns.InstanceWindow then ns.InstanceWindow.Update() end
             if S("dataBarChar") or S("dataBarHearth") or S("dataBarTimed") or S("dataBarPerf") then DataBar.UpdateStats() end
         end)
     elseif event == "PLAYER_REGEN_DISABLED" or event == "PLAYER_REGEN_ENABLED" then

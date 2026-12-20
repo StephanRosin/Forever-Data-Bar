@@ -43,6 +43,7 @@ AuctionNames\enUS.lua
 AuctionNames\deDE.lua
 Auction.lua
 AuctionWindow.lua
+InstanceWindow.lua
 Micro.lua
 Options\GoldArt.lua
 Options\Style.lua
