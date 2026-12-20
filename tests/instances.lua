@@ -84,7 +84,7 @@ return function(ns, M, check)
     g:GetScript("OnEnter")(g)
     tick(241)
     check("tooltip in sync", GameTooltip._lines[1], ns.L.INSTANCE_TITLE .. "|" .. slot.text:GetText())
-    check("time until first free entry", GameTooltip._lines[3], "Dungeon 10|55:59")
+    check("time until first free entry", GameTooltip._lines[3], "Dungeon 10|0g    55:59")
     check("one row per visit", GameTooltip:NumLines(), 7)
     tick(3600)
     check("oldest run expires after an hour", slot.text:GetText(), "4/5")
@@ -126,6 +126,117 @@ return function(ns, M, check)
     tick(15600)
     check("unknown lockout ages out", g:IsShown(), false)
     check("no guessed ready chat", #M.chat, messages)
+
+    -- The only extra text per row is our estimated loot value. No party
+    -- member's drops, craft results, trades or general money changes.
+    local oldItem, oldAuctions, oldFinder = C_Item, Auctionator, ForeverLootFinderDB
+    local single, multi = LOOT_ITEM_SELF, LOOT_ITEM_SELF_MULTIPLE
+    local oldCurrency = C_CurrencyInfo
+    local vendors = { [11] = 100, [12] = 100, [13] = 100, [14] = 0, [15] = 50, [16] = 300 }
+    local prices = { [11] = 114, [12] = 115, [13] = 180, [14] = 40, [16] = 10000, [17] = 400 }
+    local requested = {}
+    C_Item = setmetatable({
+        GetItemInfo = function(id)
+            if not vendors[id] then return end
+            return "Item", nil, nil, nil, nil, nil, nil, nil, nil, nil, vendors[id], nil, nil, id == 16 and 1 or 0
+        end,
+        RequestLoadItemDataByID = function(id) requested[id] = true end,
+    }, { __index = oldItem })
+    Auctionator = { API = { v1 = { GetAuctionPriceByItemID = function(_, id) return prices[id] end } } }
+    local function drop(id, qty)
+        local link = "|cnIQ1:|Hitem:" .. id .. ":0:0:0|h[Example]|h|r"
+        M.Fire("CHAT_MSG_LOOT", "You receive loot: " .. link .. (qty and "x" .. qty or "") .. ".")
+    end
+    local function row(i)
+        GameTooltip:ClearLines()
+        ns.Instances.Tooltip()
+        return GameTooltip._lines[2 + i]
+    end
+    zone(16000, 40)
+    creature(16001, 40, 7)
+    local run = runs[1]
+    M.Fire("CHAT_MSG_LOOT", "Friend receives loot: |Hitem:11|h[Item]|h.")
+    M.Fire("CHAT_MSG_LOOT", "You create: |Hitem:11|h[Item]|h.")
+    M.Fire("CHAT_MSG_LOOT", "secret")
+    M.Fire("CHAT_MSG_MONEY", "secret")
+    M.Fire("PLAYER_MONEY")
+    check("other loot ignored", next(run.loot.items), nil)
+    check("no non-loot gold", run.loot.money, 0)
+    M.Fire("CHAT_MSG_MONEY", "Your share of the loot is 1 Gold, 2 Silver, 3 Copper.")
+    M.Fire("CHAT_MSG_MONEY", "You loot 5 Copper")
+    check("own share plus solo coins", run.loot.money, 10208)
+    drop(11)
+    drop(12, 3)
+    drop(12)
+    drop(13)
+    drop(14)
+    drop(15)
+    drop(16)
+    local items = run.loot.items
+    check("14%: vendor", items[11].price, 100)
+    check("15% exactly: auction", items[12].price, 115)
+    check("stack and another drop", items[12].count, 4)
+    check("over 15%: auction", items[13].price, 180)
+    check("zero vendor with an auction quote", items[14].price, 40)
+    check("no auction data", items[15].price, 50)
+    check("bind on pickup sells to vendor", items[16].price, 300)
+    check("single sum plus remaining time", row(1), "Dungeon 40|1g 13s 38c    59:59")
+    check("no extra detail lines", GameTooltip:NumLines(), 3)
+    zone(16002, 40, "party", false, true)
+    M.Fire("CHAT_MSG_MONEY", "You loot 1 Silver")
+    check("reload before probing: still visible", row(1), "Dungeon 40|1g 14s 38c    59:58")
+    creature(16003, 40, 7)
+    check("reload continues same copy", run.loot.money, 10308)
+    zone(16004)
+    drop(11)
+    M.Fire("CHAT_MSG_MONEY", "You loot 1 Gold")
+    check("outside money ignored", run.loot.money, 10308)
+    check("outside items ignored", items[11].count, 1)
+    zone(16005, 40)
+    drop(17, 2)
+    check("requests missing vendor data", requested[17], true)
+    creature(16006, 40, 8)
+    check("leader reset: early drops belong to new run", runs[2].loot.items[17].count, 2)
+    check("previous run intact", items[17], nil)
+    prices[17] = 99999
+    zone(16007)
+    vendors[17] = 200
+    M.Fire("ITEM_DATA_LOAD_RESULT", 17, true)
+    M.Fire("GET_ITEM_INFO_RECEIVED", 17, true)
+    check("late vendor data uses original quote only once", runs[2].loot.items[17].price, 400)
+    check("history shows delayed valuation", row(2), "Dungeon 40|8s    59:58")
+    M.Fire("CHAT_MSG_SYSTEM", "Dungeon 40 has been reset.")
+    zone(16008, 40)
+    set("dataBarTimedInstances", false)
+    LOOT_ITEM_SELF, LOOT_ITEM_SELF_MULTIPLE = "Ihr erbeutet: %s.", "Ihr erbeutet: %2$dx %1$s."
+    C_CurrencyInfo = { GetCoinText = function(copper)
+        if copper >= 10000 then return copper / 10000 .. " Gold" end
+        if copper >= 100 then return copper / 100 .. " Silber" end
+        return copper .. " Kupfer"
+    end }
+    M.Fire("CHAT_MSG_LOOT", "Ihr erbeutet: 2x |Hitem:15|h[Beute]|h.")
+    M.Fire("CHAT_MSG_MONEY", "Ihr erbeutet 12 Silber, 4 Kupfer.")
+    check("localized drops, reversed placeholders", runs[3].loot.items[15].count, 2)
+    check("localized money and hidden counter", runs[3].loot.money, 1204)
+    set("dataBarTimedInstances", nil)
+    LOOT_ITEM_SELF, LOOT_ITEM_SELF_MULTIPLE = "You receive loot: %s.", "You receive loot: %sx%d."
+    M.Fire("CHAT_MSG_LOOT", "You receive loot: |cnIQ1:|Hitem:15|h[Cloth]|h|rx3")
+    M.Fire("CHAT_MSG_LOOT", "You receive loot: |cnIQ1:|Hitem:15|h[Cloth]|h|r")
+    check("Forever messages without punctuation", runs[3].loot.items[15].count, 6)
+    local legacy = { at = base + 16009, name = "Dungeon 41" }
+    runs[4] = legacy
+    char.instanceVisits[41] = { name = legacy.name, seen = legacy.at + 1 }
+    zone(16010, 41, "party", false, true)
+    drop(18)
+    check("upgrade in a dungeon resumes the existing row", #runs, 4)
+    check("upgrade keeps old countdown", legacy.loot.items[18].count, 1)
+    vendors[18] = 99
+    zone(16011, 41, "party", false, true)
+    check("uncached price resumes on reload", legacy.loot.items[18].price, 99)
+    C_CurrencyInfo, LOOT_ITEM_SELF, LOOT_ITEM_SELF_MULTIPLE = oldCurrency, single, multi
+    C_Item, Auctionator, ForeverLootFinderDB = oldItem, oldAuctions, oldFinder
+    zone(16012)
+    GameTooltip:Hide()
 
     GetInstanceInfo, UnitGUID, issecretvalue = realInfo, realGUID, realSecret
     M.state.serverTime = realTime
