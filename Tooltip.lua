@@ -288,6 +288,77 @@ function Tooltip.Embed(tip, f)
     f:Show()
 end
 
+-- Reputation and dungeon tables share the same column spacing, font and
+-- safe measurements. Each has one reusable frame per tooltip.
+local TABLE_GAP, TABLE_MIN_WIDTH = 14, 160
+
+function Tooltip.BeginTable(cache, middleAlign)
+    local tip = Tooltip.Active()
+    local t = cache[tip]
+    if not t then
+        t = CreateFrame("Frame", nil, tip)
+        t.rows = {}
+        -- Even plain text widths in GameTooltip can be secret in combat.
+        t.measure = UIParent:CreateFontString(nil, "OVERLAY")
+        t.measure:Hide()
+        t:Hide()
+        t:SetScript("OnHide", function() tip:SetMinimumWidth(0) end)
+        tip:HookScript("OnTooltipCleared", function() t:Hide() end)
+        cache[tip] = t
+    end
+    t.path, t.size, t.outline, t.textColour = ns.DataBar.FontFor("dataBar")
+    ns.DataBar.SetFont(t.measure, t.path, t.size, t.outline)
+    t.middleAlign, t.inset = middleAlign, 0
+    t.count, t.wName, t.wMiddle, t.wValue = 0, 0, 0, 0
+    return t
+end
+
+local function Cell(t, fs, text, colour)
+    ns.DataBar.SetFont(fs, t.path, t.size, t.outline)
+    fs:SetText(text)
+    fs:SetTextColor(colour[1], colour[2], colour[3], 1)
+    fs:Show()
+    return Tooltip.MeasureText(t.measure, text)
+end
+
+function Tooltip.TableRow(t, name, middle, value, colour, middleColour)
+    t.count = t.count + 1
+    local row = t.rows[t.count]
+    if not row then
+        row = { name = t:CreateFontString(nil, "OVERLAY"), middle = t:CreateFontString(nil, "OVERLAY"),
+            value = t:CreateFontString(nil, "OVERLAY") }
+        row.name:SetJustifyH("LEFT")
+        row.middle:SetJustifyH(t.middleAlign)
+        row.value:SetJustifyH("RIGHT")
+        t.rows[t.count] = row
+    end
+    colour = colour or t.textColour
+    t.wName = math.max(t.wName, Cell(t, row.name, name, colour))
+    t.wMiddle = math.max(t.wMiddle, Cell(t, row.middle, middle, middleColour or colour))
+    t.wValue = math.max(t.wValue, Cell(t, row.value, value, colour))
+    return row
+end
+
+-- Include the headings in the measurements before placing any rows.
+function Tooltip.LayoutTable(t, stride, top)
+    t.width = math.max(TABLE_MIN_WIDTH, t.inset + t.wName + t.wMiddle + t.wValue + 2 * TABLE_GAP)
+    local side = "TOP" .. t.middleAlign
+    local offset = t.middleAlign == "RIGHT" and -(t.wValue + TABLE_GAP) or t.inset + t.wName + TABLE_GAP
+    for i, row in ipairs(t.rows) do
+        if i > t.count then
+            for _, part in pairs(row) do part:Hide() end
+        else
+            local y = -(top or 0) - (i - 1) * stride
+            row.name:ClearAllPoints()
+            row.name:SetPoint("TOPLEFT", t, "TOPLEFT", t.inset, y)
+            row.middle:ClearAllPoints()
+            row.middle:SetPoint(side, t, side, offset, y)
+            row.value:ClearAllPoints()
+            row.value:SetPoint("TOPRIGHT", t, "TOPRIGHT", 0, y)
+        end
+    end
+end
+
 -- Hides whichever tooltip owner has (Blizzard's or ours).
 function Tooltip.HideFor(owner)
     if GameTooltip:IsOwned(owner) then GameTooltip:Hide() end

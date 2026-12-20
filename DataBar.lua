@@ -469,88 +469,34 @@ end
 -- Factions as a table in the tooltip: name, standing and value in columns,
 -- under each row a line as the bar's (design, standing colour). Our own frame
 -- over blank lines (Tooltip.Embed), one per tooltip, hidden with it.
-local REP_COL_GAP, REP_ROW_GAP, REP_MIN_LINE = 14, 6, 160
-local repTables = {}
-DataBar.RepTables = repTables   -- per tooltip, for the tests
-
-local function RepTable(tip)
-    local t = repTables[tip]
-    if t then return t end
-    t = CreateFrame("Frame", nil, tip)
-    t.rows = {}
-    -- GameTooltip can make even a plain faction name's width secret in combat.
-    t.measure = UIParent:CreateFontString(nil, "OVERLAY")
-    t.measure:Hide()
-    t:Hide()
-    t:SetScript("OnHide", function() tip:SetMinimumWidth(0) end)
-    tip:HookScript("OnTooltipCleared", function() t:Hide() end)
-    repTables[tip] = t
-    return t
-end
-
-local function RepRow(t, i)
-    local r = t.rows[i]
-    if r then return r end
-    r = { name = t:CreateFontString(nil, "OVERLAY"), standing = t:CreateFontString(nil, "OVERLAY"),
-        value = t:CreateFontString(nil, "OVERLAY"), line = NewLine(t, 1) }
-    r.name:SetJustifyH("LEFT")
-    r.standing:SetJustifyH("LEFT")
-    r.value:SetJustifyH("RIGHT")
-    t.rows[i] = r
-    return r
-end
+local WHITE = { 1, 1, 1 }
+local REP_ROW_GAP = 6
+DataBar.RepTables = {}
 
 function DataBar.AddRepTable(datas)
     if #datas == 0 then return end
-    local tip = ns.Tooltip.Active()
-    local t = RepTable(tip)
-    local path, size, outline, c = DataBar.FontFor("dataBar")
-    SetFont(t.measure, path, size, outline)
+    local t = ns.Tooltip.BeginTable(DataBar.RepTables, "LEFT")
     local design = DataBar.Design()
-    local wName, wStanding, wValue = 0, 0, 0
-    for i, d in ipairs(datas) do
-        local r = RepRow(t, i)
-        SetFont(r.name, path, size, outline)
-        SetFont(r.standing, path, size, outline)
-        SetFont(r.value, path, size, outline)
-        local standing = d.standingText or ""
+    local stride = t.size + CFG.TEXT_GAP + design.track + REP_ROW_GAP
+    for _, d in ipairs(datas) do
         local value = ("%d / %d"):format(d.rank, d.maxRank)
-        r.name:SetText(d.name)
-        r.standing:SetText(standing)
-        r.value:SetText(value)
-        wName = math.max(wName, ns.Tooltip.MeasureText(t.measure, d.name))
-        wStanding = math.max(wStanding, ns.Tooltip.MeasureText(t.measure, standing))
-        wValue = math.max(wValue, ns.Tooltip.MeasureText(t.measure, value))
+        ns.Tooltip.TableRow(t, d.name, d.standingText or "", value, nil, d.colour or WHITE)
     end
-    local width = math.max(REP_MIN_LINE, wName + wStanding + wValue + 2 * REP_COL_GAP)
-    local rowH = size + CFG.TEXT_GAP + design.track
-    local y = 0
+    ns.Tooltip.LayoutTable(t, stride)
     for i, d in ipairs(datas) do
-        local r, col = t.rows[i], d.colour or { 1, 1, 1 }
-        r.name:SetTextColor(c[1], c[2], c[3], 1)
-        r.standing:SetTextColor(col[1], col[2], col[3], 1)
-        r.value:SetTextColor(c[1], c[2], c[3], 1)
-        r.name:ClearAllPoints()
-        r.name:SetPoint("TOPLEFT", t, "TOPLEFT", 0, -y)
-        r.standing:ClearAllPoints()
-        r.standing:SetPoint("TOPLEFT", t, "TOPLEFT", wName + REP_COL_GAP, -y)
-        r.value:ClearAllPoints()
-        r.value:SetPoint("TOPRIGHT", t, "TOPRIGHT", 0, -y)
-        r.line:ClearAllPoints()
-        r.line:SetPoint("TOPLEFT", t, "TOPLEFT", 0, -(y + size + CFG.TEXT_GAP))
-        r.line:SetWidth(width)
-        r.line.width = width
-        PaintLine(r.line, design, col, d.rank / math.max(1, d.maxRank), 0, design.segments and design.segments[2])
-        for _, part in ipairs({ r.name, r.standing, r.value, r.line }) do part:Show() end
-        y = y + rowH + REP_ROW_GAP
+        local row = t.rows[i]
+        local line = row.line or NewLine(t, 1)
+        row.line = line
+        line:ClearAllPoints()
+        line:SetPoint("TOPLEFT", t, "TOPLEFT", 0, -((i - 1) * stride + t.size + CFG.TEXT_GAP))
+        line:SetWidth(t.width)
+        line.width = t.width
+        PaintLine(line, design, d.colour or WHITE, d.rank / math.max(1, d.maxRank), 0, design.segments and design.segments[2])
+        line:Show()
     end
-    for i = #datas + 1, #t.rows do
-        local r = t.rows[i]
-        for _, part in ipairs({ r.name, r.standing, r.value, r.line }) do part:Hide() end
-    end
-    t.width, t.height = width, y   -- the last gap stays: room before the click hint
+    t.height = #datas * stride   -- leave room before the click hint
     t:SetSize(t.width, t.height)
-    ns.Tooltip.Embed(tip, t)
+    ns.Tooltip.Embed(ns.Tooltip.Active(), t)
 end
 
 -- Compact reputation (dataBarRepsCompact): every watched faction in one tooltip.
@@ -631,7 +577,7 @@ local EQUIPMENT_SLOTS = 18                      -- 1..18; only some have durabil
 local DURABILITY_LOW, DURABILITY_WARN = 25, 50  -- percent: red, yellow below
 local COLOUR_LOW, COLOUR_WARN = { 1, 0.25, 0.2 }, { 1, 0.82, 0 }
 local BAGS_WARN, COLOUR_BAGS_WARN = 3, { 1, 0.5, 0 }  -- this few free: an orange icon; none: red
-local WHITE, READY_COLOUR = { 1, 1, 1 }, { 0.3, 1, 0.3 }   -- game icons untinted; hearthstone ready
+local READY_COLOUR = { 0.3, 1, 0.3 }   -- hearthstone ready
 
 function DataBar.GoldText(copper)
     copper = copper or 0

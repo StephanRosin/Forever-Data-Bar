@@ -1144,7 +1144,7 @@ do
     check("reps compact: blank lines under it", own:NumLines() >= 3, true)
     local row = repTable and repTable.rows[4]
     check("reps compact: every faction a row with name, standing, value and line", row ~= nil and row.name:IsShown()
-        and row.standing:IsShown() and row.value:GetText():find("/", 1, true) ~= nil and row.line:IsShown(), true)
+        and row.middle:IsShown() and row.value:GetText():find("/", 1, true) ~= nil and row.line:IsShown(), true)
     check("reps compact: the tooltip as wide as the table", own.minWidth, repTable and repTable.width)
 
     -- In combat even readable faction names can have secret widths in GameTooltip.
@@ -1160,7 +1160,7 @@ do
     end
     for _, r in ipairs(classic.rows) do
         hideWidth(r.name)
-        hideWidth(r.standing)
+        hideWidth(r.middle)
         hideWidth(r.value)
     end
     reps:GetScript("OnEnter")(reps)

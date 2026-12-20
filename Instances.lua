@@ -195,22 +195,77 @@ local function total(loot)
     return amount
 end
 
-local function runText(run, remaining)
-    if not run.loot then return remaining end
+local function lootValue(run)
+    if not run.loot then return "—" end
     local value = total(run.loot)
     if current and current.run == run then value = value + total(current.pending) end
-    local amount = value == 0 and "0g" or ns.Auction.Money(value):gsub("%s+$", "")
-    return amount .. "    " .. remaining
+    local amount = ns.Auction.Money(value):gsub("%s+$", "")
+    return amount ~= "" and amount or "0g"
+end
+
+-- GetInstanceInfo returns an instance map ID, independent of client language.
+-- Blizzard spells the Zul'Farrak texture with one r.
+local LFG_ICONS = {
+    [33] = "ShadowfangKeep", [34] = "StormwindStockades", [36] = "Deadmines",
+    [43] = "WailingCaverns", [47] = "RazorfenKraul", [48] = "BlackfathomDeeps",
+    [70] = "Uldaman", [90] = "Gnomeregan", [109] = "SunkenTemple", [129] = "RazorfenDowns",
+    [189] = "ScarletMonastery", [209] = "ZulFarak", [229] = "BlackrockSpire",
+    [230] = "BlackrockDepths", [289] = "Scholomance", [329] = "Stratholme",
+    [349] = "Maraudon", [389] = "RagefireChasm", [429] = "DireMaul", [2999] = "RuinsOfLordaeron",
+}
+-- Forever dungeons without dedicated LFG art use icons from the client.
+local FOREVER_ICONS = {
+    [2959] = "Spell_Arcane_Arcane01", [2970] = "Spell_Frost_SummonWaterElemental",
+    [2974] = "INV_Misc_MonsterClaw_04", [2994] = "INV_Misc_Key_03", [2998] = "INV_Pick_02",
+    [3001] = "INV_Misc_PlatnumDisks", [3039] = "INV_Misc_Key_13", [3065] = "INV_Hammer_04",
+}
+
+local function icon(map)
+    if FOREVER_ICONS[map] then return "Interface\\Icons\\" .. FOREVER_ICONS[map] end
+    return "Interface\\LFGFrame\\LFGIcon-" .. (LFG_ICONS[map] or "Dungeon")
+end
+
+local GOLD = { 1, .82, .32 }
+local ROW_GAP, ICON_GAP, TOP_GAP = 8, 6, 4
+local ICON_PAD = 1
+local LOOT_WIDTH_SAMPLE = 9999999   -- 999 gold, 99 silver and 99 copper
+Instances.Tables = {}
+
+local function runTable(runs, now)
+    if #runs == 0 then return end
+    local ui = ns.Tooltip
+    local t = ui.BeginTable(Instances.Tables, "RIGHT")
+    local accent = ns.Themes.Accent()
+    local iconSize, stride = t.size + 2 * ICON_PAD, t.size + ROW_GAP
+    t.inset = iconSize + ICON_GAP
+    -- Leave room for all three coins. Wider drops still grow the column.
+    t.wMiddle = ui.MeasureText(t.measure, ns.Auction.Money(LOOT_WIDTH_SAMPLE))
+    ui.TableRow(t, L.INSTANCE_DUNGEON, L.INSTANCE_LOOT, L.INSTANCE_FREE_IN, accent)
+    for _, run in ipairs(runs) do
+        local row = ui.TableRow(t, run.name, lootValue(run), clock(run.at + HOUR - now), nil, GOLD)
+        if not row.icon then
+            row.icon = t:CreateTexture(nil, "ARTWORK")
+            row.icon:SetPoint("RIGHT", row.name, "LEFT", -ICON_GAP, 0)
+        end
+        row.icon:SetSize(iconSize, iconSize)
+        row.icon:SetTexture(icon(run.map))
+        row.icon:Show()
+    end
+    ui.LayoutTable(t, stride, TOP_GAP)
+    t.rule = t.rule or t:CreateTexture(nil, "ARTWORK")
+    t.rule:SetColorTexture(accent[1], accent[2], accent[3], .55)
+    t.rule:SetPoint("TOPLEFT", t, "TOPLEFT", 0, -(TOP_GAP + t.size + ROW_GAP / 2 - 1))
+    t.rule:SetSize(t.width, 1)
+    t.height = TOP_GAP + #runs * stride + t.size + ICON_PAD
+    t:SetSize(t.width, t.height)
+    ui.Embed(ui.Active(), t)
 end
 
 function Instances.Tooltip()
-    local tip, runs, now = ns.Tip, history(), GetServerTime()
+    local tip, runs = ns.Tip, history()
     local c = Instances.Colour()
     tip:AddDoubleLine(L.INSTANCE_TITLE, Instances.Text(), 1, 1, 1, c[1], c[2], c[3])
-    tip:AddDoubleLine(L.INSTANCE_HOUR, L.INSTANCE_FREE_IN, .75, .75, .75, .75, .75, .75)
-    for _, run in ipairs(runs) do
-        tip:AddDoubleLine(run.name, runText(run, clock(run.at + HOUR - now)), 1, 1, 1, 1, .82, .32)
-    end
+    runTable(runs, GetServerTime())
     if runs.blockedUntil then tip:AddLine(L.INSTANCE_UNKNOWN, 1, .68, .14) end
     tip:Show()
 end
@@ -231,12 +286,12 @@ local function attach(runs, visit, run)
     return run
 end
 
-local function record(visit, at, copy)
+local function record(visit, map, at, copy)
     local runs = history()
     runs.blockedUntil = nil
     -- A successful new entry is stronger evidence than an older estimate.
     while #runs >= LIMIT do table.remove(runs, 1) end
-    local run = attach(runs, visit, { at = at, name = visit.name })
+    local run = attach(runs, visit, { at = at, name = visit.name, map = map })
     runs[#runs + 1] = run
     visit.copy = copy
     if #runs == LIMIT and enabled() and S("dataBarInstanceWarn") then
@@ -278,7 +333,7 @@ local function observe(unit)
     watch(false)
     local id, visit = server .. "-" .. copy, current.visit
     if visit.copy and visit.copy ~= id and current.at + HOUR > GetServerTime() then
-        current.run = record(visit, current.at, id)
+        current.run = record(visit, current.map, current.at, id)
         ns.DataBar.UpdateStats()
     end
     settle()
@@ -308,9 +363,10 @@ local function zone(login, reload)
     if not visit then
         visit = { name = name }
         known[map] = visit
-        if not reload then run = record(visit, now) end
+        if not reload then run = record(visit, map, now) end
     else
         run = findRun(visit, reload)
+        if run then run.map = map end
     end
     visit.seen = now
     current = { map = map, visit = visit, at = now, run = run }
