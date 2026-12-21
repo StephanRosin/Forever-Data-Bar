@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 24 24">
+  <!-- A travel arrow crossing the near rim of a portal. -->
+  <path fill="none" stroke="white" stroke-width="3.2" d="M8.3 8.3a6.9 9.5 0 1 1 0 7.4"/>
+  <path fill="white" d="M1 10h10V6.6l6.6 5.4-6.6 5.4V14H1z"/>
+</svg>

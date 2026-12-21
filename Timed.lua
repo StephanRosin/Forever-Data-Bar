@@ -32,10 +32,10 @@ Timed.LIST = {
     { key = "SALT", art = "TimedSalt", prof = "LEATHERWORKING", items = { 15846 }, makes = 15409 }, -- Salt Shaker
     -- Dedicated Study (SpellCooldowns: category 23 h): no profession, no recipe; cast from the bar.
     { key = "STUDY", art = "TimedStudy", spells = { 1225469 }, cast = true },
-    { key = "TRANSPORTER", prof = "ENGINEERING", teleport = true, items = TRANSPORTERS, label = "TIMED_TRANSPORTERS" },
+    { key = "TRANSPORTER", art = "TimedTransporter", prof = "ENGINEERING", teleport = true, items = TRANSPORTERS, label = "TIMED_TRANSPORTERS" },
     -- These two have their own item cooldowns outside category 2467.
-    { key = "NEW_AVALON", prof = "ENGINEERING", teleport = true, items = { 238781 } },
-    { key = "WORMHOLE", prof = "ENGINEERING", teleport = true, items = { 287960 } },
+    { key = "NEW_AVALON", art = "TimedNewAvalon", prof = "ENGINEERING", teleport = true, items = { 238781 } },
+    { key = "WORMHOLE", art = "TimedWormhole", prof = "ENGINEERING", teleport = true, items = { 287960 } },
 }
 -- The last slot belongs only to the bar, never to a profession or spell.
 Timed.SLOTS = { unpack(Timed.LIST) }

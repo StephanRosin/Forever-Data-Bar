@@ -1016,6 +1016,8 @@ do
     check("tooltip: stops following on leave", g:GetScript("OnUpdate"), nil)
 
     -- Engineering transporters use items, including trinkets usable without a profession.
+    local ownIcons = S("dataBarOwnIcons")
+    Settings.Set("dataBarOwnIcons", false)
     local transport = g.slots[7]
     check("no transporter carried: hidden", transport.icon:IsShown(), false)
     local itemCDs = {}
@@ -1111,6 +1113,13 @@ do
     D.UpdateStats()
     check("New Avalon has own button", g.slots[8].action:GetAttribute("item"), "item:238781")
     check("wormhole has own button", g.slots[9].action:GetAttribute("item"), "item:287960")
+    Settings.Set("dataBarOwnIcons", true)
+    check("shared portal silhouette", transport.icon._texture, D.CFG.MEDIA .. "TimedTransporter")
+    check("New Avalon silhouette", g.slots[8].icon._texture, D.CFG.MEDIA .. "TimedNewAvalon")
+    check("wormhole silhouette", g.slots[9].icon._texture, D.CFG.MEDIA .. "TimedWormhole")
+    Settings.Set("dataBarOwnIcons", false)
+    check("game icons restore the carried transporter", transport.icon._texture, "ICON260823")
+    Settings.Set("dataBarOwnIcons", ownIcons)
     local devices = T.For("ENGINEERING")
     check("independent timers alongside shared timer", #devices, 3)
     check("New Avalon ready independently", devices[2].left, 0)
