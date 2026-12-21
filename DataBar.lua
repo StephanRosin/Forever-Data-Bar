@@ -389,7 +389,7 @@ function DataBar.AddSkillUps(skillLine, rank)
     end
 end
 
--- Crafts with a long cooldown (ns.Timed): ready in green, else the time left.
+-- Profession cooldowns (ns.Timed): ready in green, else the time left.
 function DataBar.AddTimed(prof)
     local list = ns.Timed.For(prof)
     if #list == 0 then return end
@@ -780,12 +780,9 @@ DataBar.STATS = {
             return ns.Timed.Icon(e)
         end,
         slotText = function(e)
-            if e == ns.Instances then return e.Text(), true end
-            return ns.Timed.Text(ns.Timed.EntryLeft(e)), true
-        end,
-        slotColour = function(e)
-            if e == ns.Instances then return e.Colour() end
-            return ns.Timed.EntryLeft(e) == 0 and READY_COLOUR or nil
+            if e == ns.Instances then return e.Text(), true, e.Colour() end
+            local left = ns.Timed.EntryLeft(e)
+            return ns.Timed.Text(left), true, left == 0 and READY_COLOUR or nil
         end,
         value = function() return (ns.Instances.Visible() or #ns.Timed.Shown() > 0) and "" or nil end,
         -- One tooltip per slot under the cursor (BuildStat).
@@ -794,19 +791,34 @@ DataBar.STATS = {
             if e == ns.Instances then return e.Tooltip() end
             local left = ns.Timed.EntryLeft(e)
             local c = left == 0 and READY_COLOUR or WHITE
-            ns.Tip:AddDoubleLine(("|T%s:16|t %s"):format(ns.Timed.Icon(e), ns.Timed.Name(e)),
+            local name, devices = ns.Timed.Name(e)
+            local title = devices and name or ("|T%s:16|t %s"):format(ns.Timed.Icon(e), name)
+            ns.Tip:AddDoubleLine(title,
                 left == 0 and L.TIP_TIMED_READY or (left and ns.Xp.Duration(left) or "?"), 1, 1, 1, c[1], c[2], c[3])
-            if e.cast then
-                ns.Tip:AddLine(InCombatLockdown() and L.DATABAR_TIP_HEARTH_COMBAT or L.DATABAR_TIP_TIMED_CAST, 0.4, 0.8, 1)
-            elseif e.prof and not e.item then
+            if devices then
+                for _, id in ipairs(devices) do
+                    ns.Tip:AddLine(("|T%s:16|t %s"):format(ns.Timed.ItemIcon(id), ns.Timed.ItemName(id)), 1, 1, 1)
+                end
+            end
+            if e.teleport or e.cast then
+                local hint = L.DATABAR_TIP_HEARTH_COMBAT
+                if not InCombatLockdown() then
+                    if e.cast then hint = L.DATABAR_TIP_TIMED_CAST
+                    elseif ns.Timed.DirectItem(e) then hint = L.TIMED_CLICK_USE
+                    elseif devices then hint = L.TIMED_CLICK_PICK
+                    else hint = L.TIMED_CLICK_EQUIP end
+                end
+                ns.Tip:AddLine(hint, 0.4, 0.8, 1)
+            elseif e.prof and not e.items then
                 ns.Tip:AddLine(L.DATABAR_TIP_TIMED_CLICK, 0.4, 0.8, 1)
             end
             ns.Tip:Show()
         end,
-        -- The slot under the cursor opens its recipe (a spell to cast has its secure button, PlaceCastClick).
+        -- Direct actions have their own secure buttons over the slot.
         click = function(self)
-            local _, e = DataBar.SlotAt(self)
+            local index, e = DataBar.SlotAt(self)
             if e == ns.Instances then return ns.Instances.ToggleStats() end
+            if e and e.teleport then return ns.Timed.TogglePicker(self, index, e) end
             if e then return ns.Timed.Open(e) end
         end,
     },
@@ -919,7 +931,7 @@ local function FillSlots(g, def, colour)
             slot.text:SetPoint("LEFT", slot.icon, "RIGHT", gap, 0)
             slot.icon:ClearAllPoints()
             slot.icon:SetPoint("LEFT", g, "LEFT", x, 0)
-            local text, readable = def.slotText(item)
+            local text, readable, slotColour = def.slotText(item)
             if readable then plain[#plain + 1] = text end
             slot.width = Measure(g.measure, readable and text or def.slotSample(item), not readable and slot.width or nil)
             if item.steady then
@@ -927,7 +939,7 @@ local function FillSlots(g, def, colour)
             end
             slot.from, slot.to = x, x + size + gap + slot.width   -- for a click on one slot
             slot.text:SetText(text)
-            local c = def.slotColour and def.slotColour(item) or colour
+            local c = slotColour or colour
             slot.text:SetTextColor(c[1], c[2], c[3])
             x = x + size + gap + slot.width + between
         end
@@ -1291,47 +1303,59 @@ function DataBar.PlaceHearthClick()
 end
 DataBar.HearthClick = function() return hearthClick end   -- the tests
 
--- A cooldown spell to cast from the bar (Timed.LIST, cast = true: Dedicated Study): as the
--- hearthstone, a SecureActionButton (type "spell", by ID) over its slot; hidden in combat.
--- Moved whenever the slots before it change width (UpdateStats).
-local castClick, castPending
-function DataBar.PlaceCastClick()
+-- Independent buttons on UIParent keep the bar movable in combat. A group
+-- with a choice leaves the slot uncovered so its regular click opens the list.
+local castPending
+local function PlaceTimedAction(g, slot, entry, changedOnly)
+    local button = slot.action
+    local id
+    if g:IsVisible() and slot.icon:IsShown() and slot.from and g:GetLeft() then
+        if entry.cast then id = ns.Timed.Can(entry) else id = ns.Timed.DirectItem(entry) end
+    end
+    if not id then
+        if button and button.actionID then
+            UnregisterStateDriver(button, "visibility")
+            button.actionID = nil
+            button:Hide()
+        end
+        return
+    end
+    if not button then
+        button = CreateFrame("Button", entry.cast and "ForeverDataBarCast" or nil, UIParent, "SecureActionButtonTemplate")
+        local mouse = entry.cast and "Any" or "LeftButton"
+        button:RegisterForClicks(mouse .. "Up", mouse .. "Down")
+        button:SetAttribute("type", entry.cast and "spell" or "item")
+        button:SetScript("OnEnter", function(self) DataBar.STATS.TIMED.slotTip(self, entry) end)
+        button:SetScript("OnLeave", HideTooltip)
+        button.over = g
+        slot.action = button
+    elseif changedOnly and button.actionID == id and button.from == slot.from and button.to == slot.to then
+        return
+    end
+    UnregisterStateDriver(button, "visibility")
+    button.actionID, button.from, button.to = id, slot.from, slot.to
+    if entry.cast then button:SetAttribute("spell", id) else button:SetAttribute("item", "item:" .. id) end
+    local s = g:GetEffectiveScale() / UIParent:GetEffectiveScale()
+    button:SetFrameStrata(g:GetFrameStrata())
+    button:SetFrameLevel(g:GetFrameLevel() + 5)
+    button:ClearAllPoints()
+    button:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", (g:GetLeft() + slot.from) * s, g:GetBottom() * s)
+    button:SetSize((slot.to - slot.from) * s, g:GetHeight() * s)
+    button:Show()
+    RegisterStateDriver(button, "visibility", "[combat] hide; " .. (S("hideInGroup") and "[group] hide; " or "") .. "show")
+end
+
+function DataBar.PlaceCastClick(changedOnly)
     local g = frame and frame.parts.TIMED
     if not g then return end
-    if InCombatLockdown() then
-        castPending = true
-        return
+    castPending = InCombatLockdown()
+    if castPending then return end
+    if not g:IsVisible() then ns.Timed.ClosePicker() end
+    for index, entry in ipairs(ns.Timed.LIST) do
+        if entry.cast or entry.teleport then PlaceTimedAction(g, g.slots[index], entry, changedOnly) end
     end
-    castPending = false
-    local index = ns.Timed.CAST_INDEX
-    local entry = ns.Timed.LIST[index]
-    local slot = index and g.slots[index]
-    local id = entry and ns.Timed.Can(entry)
-    if not castClick then
-        castClick = CreateFrame("Button", "ForeverDataBarCast", UIParent, "SecureActionButtonTemplate")
-        castClick:RegisterForClicks("AnyUp", "AnyDown")
-        castClick:SetAttribute("type", "spell")
-        castClick:SetScript("OnEnter", function(self) DataBar.STATS.TIMED.slotTip(self, entry) end)
-        castClick:SetScript("OnLeave", HideTooltip)
-    end
-    UnregisterStateDriver(castClick, "visibility")
-    local left, bottom = g:GetLeft(), g:GetBottom()
-    if not (id and g:IsVisible() and left and slot.icon:IsShown() and slot.from) then
-        castClick:Hide()
-        return
-    end
-    castClick:SetAttribute("spell", id)
-    local s = g:GetEffectiveScale() / UIParent:GetEffectiveScale()
-    castClick:SetFrameStrata(g:GetFrameStrata())
-    castClick:SetFrameLevel(g:GetFrameLevel() + 5)
-    castClick:ClearAllPoints()
-    castClick.over = g
-    castClick:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", (left + slot.from) * s, bottom * s)
-    castClick:SetSize((slot.to - slot.from) * s, g:GetHeight() * s)
-    castClick:Show()
-    RegisterStateDriver(castClick, "visibility", "[combat] hide; " .. (S("hideInGroup") and "[group] hide; " or "") .. "show")
 end
-DataBar.CastClick = function() return castClick end   -- the tests
+function DataBar.CastClick() return frame.parts.TIMED.slots[ns.Timed.CAST_INDEX].action end
 
 -- Each column lines its parts up by their Order, then in PARTS order, PROF_GAP apart.
 -- X shifts only one part. Only bar 1 reserves room for the gear.
@@ -1807,12 +1831,9 @@ function DataBar.UpdateStats()
             moved = moved or before ~= g.width
         end
     end
-    if moved then DataBar.Layout() end
-    -- The cast slot moves with the times before it, the part's width not always.
+    -- Slot positions or the carried device can change without changing the total width.
+    if moved then DataBar.Layout() else DataBar.PlaceCastClick(true) end
     local timed = frame.parts.TIMED
-    local from = timed and timed:IsShown() and timed.slots and timed.slots[ns.Timed.CAST_INDEX].from
-    if not moved and from ~= frame.castFrom then DataBar.PlaceCastClick() end
-    frame.castFrom = from
     -- Refresh the open countdown together with the bar, keeping its anchor.
     if timed and ns.Timed.SLOTS[timed.tipSlot] == ns.Instances and ns.Tooltip.Active():IsOwned(timed) then
         if timed:IsShown() and ns.Instances.Visible() then
@@ -1970,7 +1991,7 @@ local events = CreateFrame("Frame")
 for _, e in ipairs({ "PLAYER_LOGIN", "PLAYER_XP_UPDATE", "UPDATE_EXHAUSTION", "PLAYER_LEVEL_UP",
     "ENABLE_XP_GAIN", "DISABLE_XP_GAIN", "CHARACTER_POINTS_CHANGED", "PLAYER_TALENT_UPDATE",
     "TRAIT_CONFIG_UPDATED", "ACTIVE_COMBAT_CONFIG_CHANGED", "PLAYER_REGEN_DISABLED",
-    "PLAYER_MONEY", "UPDATE_INVENTORY_DURABILITY", "BAG_UPDATE_DELAYED", "BAG_UPDATE", "PLAYER_REGEN_ENABLED",
+    "PLAYER_MONEY", "PLAYER_EQUIPMENT_CHANGED", "UPDATE_INVENTORY_DURABILITY", "BAG_UPDATE_DELAYED", "BAG_UPDATE", "PLAYER_REGEN_ENABLED",
     "GROUP_ROSTER_UPDATE", "PLAYER_ENTERING_WORLD", "CURRENCY_DISPLAY_UPDATE", "HEARTHSTONE_BOUND" }) do
     pcall(events.RegisterEvent, events, e)
 end
@@ -1995,7 +2016,8 @@ events:SetScript("OnEvent", function(_, event)
         DataBar.UpdateVisibility()
         DataBar.UpdateXp()
         DataBar.UpdateStats()
-    elseif event == "PLAYER_MONEY" or event == "UPDATE_INVENTORY_DURABILITY" or event:sub(1, 10) == "BAG_UPDATE"
+    elseif event == "PLAYER_MONEY" or event == "PLAYER_EQUIPMENT_CHANGED"
+        or event == "UPDATE_INVENTORY_DURABILITY" or event:sub(1, 10) == "BAG_UPDATE"
         or event == "CURRENCY_DISPLAY_UPDATE" or event == "HEARTHSTONE_BOUND" then
         DataBar.UpdateStats()
     else

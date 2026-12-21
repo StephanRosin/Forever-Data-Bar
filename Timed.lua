@@ -2,13 +2,9 @@ local ADDON, ns = ...
 local L = ns.L
 
 --[[---------------------------------------------------------------------------
-Timed.lua -- crafts with a long cooldown (WoW: Forever 1.60.1 spell tables):
-mooncloth, the transmutes (one shared cooldown), iron to gold, mithril to
-truesilver, the salt shaker and the legacy talent Dedicated Study (a skill
-point a day in the lowest profession). Only those this character can make: a recipe
-it knows (the spell book, or seen learned in its profession window), the salt
-shaker in the bags. Keep known recipes and the last readable cooldown ends
-per character. The hearthstone shares the clock and the stored ends.
+Timed.lua -- long cooldowns for known spells and carried items. Keep learned
+recipes and the last readable cooldown ends per character. The hearthstone
+shares the clock and the stored ends.
 -----------------------------------------------------------------------------]]
 local Timed = {}
 ns.Timed = Timed
@@ -22,15 +18,24 @@ Timed.MAKES = { [18560] = 14342, [17187] = 12360, [1317279] = 251290, [17559] = 
     [17561] = 7080, [17562] = 7082, [17563] = 7080, [17564] = 12808, [17565] = 7076, [17566] = 12803,
     [22430] = 17967, [11479] = 3577, [11480] = 6037 }
 local TRANSMUTES = { 17187, 1317279, 17559, 17560, 17561, 17562, 17563, 17564, 17565, 17566, 22430 }
+-- ItemEffect, 1.60.1.71542: category 2467 (4 h), regular devices first, then the three-charge trinkets.
+local TRANSPORTERS = {
+    18986, 18984, 260823,    -- Gadgetzan, Everlook, Mt. Hyjal
+    260819, 260820, 260821,  -- same destinations
+}
 -- key: where its end is kept; art: the bar's own icon (dataBarOwnIcons).
 Timed.LIST = {
     { key = "MOONCLOTH", art = "TimedMooncloth", prof = "TAILORING", spells = { 18560 } },
     { key = "TRANSMUTE", art = "TimedTransmute", prof = "ALCHEMY", spells = TRANSMUTES, label = "TIMED_TRANSMUTE" },
     { key = "GOLD", art = "TimedGold", prof = "ALCHEMY", spells = { 11479 } },             -- Iron to Gold
     { key = "TRUESILVER", art = "TimedTruesilver", prof = "ALCHEMY", spells = { 11480 } }, -- Mithril to Truesilver
-    { key = "SALT", art = "TimedSalt", prof = "LEATHERWORKING", item = 15846, makes = 15409 }, -- Salt Shaker
+    { key = "SALT", art = "TimedSalt", prof = "LEATHERWORKING", items = { 15846 }, makes = 15409 }, -- Salt Shaker
     -- Dedicated Study (SpellCooldowns: category 23 h): no profession, no recipe; cast from the bar.
     { key = "STUDY", art = "TimedStudy", spells = { 1225469 }, cast = true },
+    { key = "TRANSPORTER", prof = "ENGINEERING", teleport = true, items = TRANSPORTERS, label = "TIMED_TRANSPORTERS" },
+    -- These two have their own item cooldowns outside category 2467.
+    { key = "NEW_AVALON", prof = "ENGINEERING", teleport = true, items = { 238781 } },
+    { key = "WORMHOLE", prof = "ENGINEERING", teleport = true, items = { 287960 } },
 }
 -- The last slot belongs only to the bar, never to a profession or spell.
 Timed.SLOTS = { unpack(Timed.LIST) }
@@ -62,10 +67,22 @@ function Timed.Left(start, duration, gcd)
     return math.max(0, start + duration - now)
 end
 
--- The spell of an entry this character knows (true for the salt shaker in the bags), else nil.
+local function carried(id)
+    return C_Item and C_Item.GetItemCount and (C_Item.GetItemCount(id) or 0) > 0
+end
+
+-- The first carried item or known spell, else nil. A second item needs a picker.
 function Timed.Can(e)
-    -- Guarded as Currencies.lua: early in a session (and in the tests) some C_ tables are partial.
-    if e.item then return C_Item and C_Item.GetItemCount and (C_Item.GetItemCount(e.item) or 0) > 0 or nil end
+    if e.items then
+        local first
+        for _, id in ipairs(e.items) do
+            if carried(id) then
+                if first then return first, true end
+                first = id
+            end
+        end
+        return first
+    end
     if not (C_Spell and C_Spell.GetSpellCooldown) then return nil end
     for _, id in ipairs(e.spells) do if knows(id) then return id end end
 end
@@ -99,22 +116,35 @@ function Timed.Kept(key, read, maxDuration)
     return t and math.max(0, t - now) or nil
 end
 
-local function read(e)
-    if e.item then
-        local start, duration = C_Container.GetItemCooldown(e.item)
-        return Timed.Left(start, duration)
+-- Any member may report the shared cooldown. An empty reading on another
+-- device must not hide a running timer or turn a secret into "ready".
+local function itemLeft(items)
+    local longest, unknown = 0, false
+    for _, id in ipairs(items) do
+        if carried(id) then
+            local start, duration = C_Container.GetItemCooldown(id)
+            local left = Timed.Left(start, duration)
+            if left == nil then unknown = true
+            elseif left > longest then longest = left end
+        end
     end
+    if unknown and longest == 0 then return nil end
+    return longest
+end
+
+local function read(e)
+    if e.items then return itemLeft(e.items) end
     local cd = C_Spell.GetSpellCooldown(Timed.Can(e))
     if not cd then return 0 end
     return Timed.Left(cd.startTime, cd.duration)
 end
 
--- Seconds left on an entry it can make (0: ready; nil: never read).
+-- Seconds left on a visible entry (0: ready; nil: never read).
 function Timed.EntryLeft(e) return Timed.Kept(e.key, function() return read(e) end) end
 
--- Opens its profession on the recipe (as Blizzard's recipe tracker does); not the salt shaker, not in combat.
+-- Only recipes can open a profession window.
 function Timed.Open(e)
-    if e.item or not e.prof or InCombatLockdown() then return false end
+    if e.items or not e.prof or InCombatLockdown() then return false end
     local id = Timed.Can(e)
     if not (id and C_TradeSkillUI and C_TradeSkillUI.OpenRecipe) then return false end
     if not ProfessionsFrame and ProfessionsFrame_LoadUI then ProfessionsFrame_LoadUI() end
@@ -122,8 +152,22 @@ function Timed.Open(e)
     return true
 end
 
+function Timed.ItemName(id) return C_Item.GetItemNameByID(id) or ("item:" .. id) end
+function Timed.ItemIcon(id) return C_Item.GetItemIconByID and C_Item.GetItemIconByID(id) or 134400 end
+
+local function carriedItems(e)
+    local devices = {}
+    for _, id in ipairs(e.items) do if carried(id) then devices[#devices + 1] = id end end
+    return devices
+end
+
+-- A shared timer with multiple devices gets a heading and one tooltip row per device.
 function Timed.Name(e)
-    if e.item then return C_Item.GetItemNameByID(e.item) or ("item:" .. e.item) end
+    if e.items then
+        local devices = carriedItems(e)
+        if #devices > 1 then return L[e.label], devices end
+        return Timed.ItemName(devices[1] or e.items[1])
+    end
     local id = Timed.Can(e)
     return e.label and L[e.label] or C_Spell.GetSpellName(id) or ("spell:" .. id)
 end
@@ -132,8 +176,8 @@ end
 -- a spell that makes nothing: its own.
 function Timed.Icon(e)
     local id = Timed.Can(e)
-    local item = e.makes or Timed.MAKES[id]
-    if item then return C_Item.GetItemIconByID and C_Item.GetItemIconByID(item) or 134400 end   -- the question mark
+    local item = e.makes or (e.items and id) or Timed.MAKES[id]
+    if item then return Timed.ItemIcon(item) end
     return C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(id) or 134400
 end
 
@@ -147,18 +191,115 @@ function Timed.Text(left)
     return m > 0 and L.DUR_M:format(m) or L.DUR_LESS
 end
 
--- Every entry this character can make, in LIST order.
+-- Every available cooldown, in LIST order.
 function Timed.Shown()
     local list = {}
     for _, e in ipairs(Timed.LIST) do if Timed.Can(e) then list[#list + 1] = e end end
     return list
 end
 
--- This character's crafts of a profession (its key, as ns.Data): { name, left } in LIST order.
+-- A profession's cooldowns (its key, as ns.Data): { name, left } in LIST order.
 function Timed.For(prof)
     local out = {}
-    for _, e in ipairs(Timed.Shown()) do
-        if e.prof == prof then out[#out + 1] = { name = Timed.Name(e), left = Timed.EntryLeft(e) } end
+    for _, e in ipairs(Timed.LIST) do
+        if e.prof == prof and Timed.Can(e) then out[#out + 1] = { name = Timed.Name(e), left = Timed.EntryLeft(e) } end
     end
     return out
+end
+
+-- SecureTemplates equips a trinket from the bags instead of using it. Ask
+-- for an explicit equip click even when it is the only device carried.
+local TRINKET_ONE, TRINKET_TWO = 13, 14
+local function needsEquip(id)
+    if id == 260819 or id == 260820 or id == 260821 then
+        return not GetInventoryItemID or (GetInventoryItemID("player", TRINKET_ONE) ~= id
+            and GetInventoryItemID("player", TRINKET_TWO) ~= id)
+    end
+    return C_Item.IsEquippableItem and C_Item.IsEquippableItem(id) and not C_Item.IsEquippedItem(id)
+end
+
+function Timed.DirectItem(e)
+    local id, multiple = Timed.Can(e)
+    if id and not multiple and not needsEquip(id) then return id end
+end
+
+-- Keep secure children off the movable bar. Only the clicked row may use an
+-- item. The visibility driver can close the picker even during lockdown.
+local picker
+local PAD, ROW, ICON, GAP = 7, 26, 20, 7
+local ACTION_GAP = 20
+
+function Timed.ClosePicker()
+    if picker and not InCombatLockdown() then picker:Hide() end
+end
+
+local function makePicker()
+    picker = CreateFrame("Frame", "ForeverDataBarTeleporters", UIParent)
+    picker:Hide()
+    picker:SetFrameStrata("DIALOG")
+    picker:SetClampedToScreen(true)
+    picker:EnableMouse(true)
+    picker.rows = {}
+    ns.Style.Fill(picker, "panel")
+    ns.Style.Border(picker)
+    RegisterStateDriver(picker, "visibility", "[combat] hide")
+    picker:RegisterEvent("GLOBAL_MOUSE_DOWN")
+    picker:RegisterEvent("BAG_UPDATE_DELAYED")
+    picker:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
+    picker:SetScript("OnEvent", function(self, event)
+        if not self:IsShown() then return end
+        if event == "GLOBAL_MOUSE_DOWN" and (self:IsMouseOver() or
+            (self.owner:IsMouseOver() and ns.DataBar.SlotAt(self.owner) == self.index)) then return end
+        Timed.ClosePicker()
+    end)
+end
+
+local function pickerRow(i)
+    local row = CreateFrame("Button", nil, picker, "SecureActionButtonTemplate")
+    row:RegisterForClicks("LeftButtonUp", "LeftButtonDown")
+    row:SetAttribute("type", "item")
+    row:SetPoint("TOPLEFT", picker, "TOPLEFT", PAD, -PAD - (i - 1) * ROW)
+    row:SetHeight(ROW)
+    row:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+    row.icon = row:CreateTexture(nil, "ARTWORK")
+    row.icon:SetSize(ICON, ICON)
+    row.icon:SetPoint("LEFT", 3, 0)
+    row.label = ns.Style.Text(row, 13, "text")
+    row.label:SetPoint("LEFT", row.icon, "RIGHT", GAP, 0)
+    row.action = ns.Style.Text(row, 12, "accent")
+    row.action:SetPoint("RIGHT", -4, 0)
+    row:SetScript("PostClick", function(_, _, down) if not down then Timed.ClosePicker() end end)
+    picker.rows[i] = row
+    return row
+end
+
+function Timed.TogglePicker(owner, index, e)
+    if InCombatLockdown() then return end
+    if picker and picker:IsShown() and picker.index == index then return Timed.ClosePicker() end
+    local devices = carriedItems(e)
+    if #devices == 0 then return end
+    if not picker then makePicker() end
+    picker.owner, picker.index = owner, index
+    ns.Tooltip.HideFor(owner)
+    local width = 0
+    for i, id in ipairs(devices) do
+        local row = picker.rows[i] or pickerRow(i)
+        row:SetAttribute("item", "item:" .. id)
+        row.icon:SetTexture(Timed.ItemIcon(id))
+        row.label:SetText(Timed.ItemName(id))
+        row.action:SetText(needsEquip(id) and L.TIMED_EQUIP or L.TIMED_USE)
+        local textWidth = row.label:GetStringWidth() + row.action:GetStringWidth()
+        width = math.max(width, PAD + ICON + GAP + textWidth + ACTION_GAP)
+        row:Show()
+    end
+    for i = #devices + 1, #picker.rows do picker.rows[i]:Hide() end
+    for i = 1, #devices do picker.rows[i]:SetWidth(width) end
+    picker:SetSize(width + 2 * PAD, #devices * ROW + 2 * PAD)
+    local s = owner:GetEffectiveScale() / UIParent:GetEffectiveScale()
+    local x = (owner:GetLeft() + owner.slots[index].from) * s
+    local top = ns.DataBar.BarOf(owner).atTop
+    local y = (owner:GetBottom() + (top and -6 or owner:GetHeight() + 6)) * s
+    picker:ClearAllPoints()
+    picker:SetPoint(top and "TOPLEFT" or "BOTTOMLEFT", UIParent, "BOTTOMLEFT", x, y)
+    picker:Show()
 end

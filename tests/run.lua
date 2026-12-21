@@ -1014,6 +1014,113 @@ do
     check("tooltip: the cast hint", tip6:find(ns.L.DATABAR_TIP_TIMED_CAST, 1, true) ~= nil, true)
     g:GetScript("OnLeave")(g)
     check("tooltip: stops following on leave", g:GetScript("OnUpdate"), nil)
+
+    -- Engineering transporters use items, including trinkets usable without a profession.
+    local transport = g.slots[7]
+    check("no transporter carried: hidden", transport.icon:IsShown(), false)
+    local itemCDs = {}
+    C_Container.GetItemCooldown = function(id)
+        if itemCDs[id] then return GetTime() - 120, itemCDs[id], 1 end
+        return 0, 0, 1
+    end
+    for _, id in ipairs({ 18986, 18984, 260823, 260819, 260820, 260821 }) do
+        items[id] = 1
+        D.UpdateStats()
+        check("device " .. id .. " uses the shared slot", transport.icon:IsShown() and transport.icon._texture, "ICON" .. id)
+        check("device " .. id .. " ready", transport.text:GetText(), ns.L.DATABAR_HEARTH_READY)
+        check("device " .. id .. " named in Engineering", T.For("ENGINEERING")[1].name, "Item " .. id)
+        if id == 260819 or id == 260820 or id == 260821 then
+            check("no direct gear swap " .. id, transport.action:IsShown(), false)
+        else
+            check("direct use follows device " .. id, transport.action:GetAttribute("item"), "item:" .. id)
+        end
+        items[id] = nil
+    end
+    check("direct use is secure", transport.action._template, "SecureActionButtonTemplate")
+    check("hidden action has no visibility driver", transport.action._driver, nil)
+    items[18986] = 1
+    D.UpdateStats()
+    check("single device uses item", transport.action:GetAttribute("type"), "item")
+    check("direct click hides in combat", transport.action._driver, "[combat] hide; show")
+    items[260820] = 1
+    D.UpdateStats()
+    check("same width but now a choice", transport.action:IsShown(), false)
+    ForeverDataBarChar.timedUntil.TRANSPORTER = nil
+    issecretvalue = function(v) return v == 999 end
+    itemCDs[260820] = 999
+    check("a secret and a ready device are inconclusive", T.EntryLeft(T.LIST[7]), nil)
+    itemCDs[260820], issecretvalue = nil, nil
+    hoverSlot(7)
+    local function choose() g:GetScript("OnClick")(g, "LeftButton") end
+    choose()
+    local picker = ForeverDataBarTeleporters
+    check("picker shown", picker:IsShown(), true)
+    check("picker hidden in combat", picker._driver, "[combat] hide")
+    check("picker: secure row", picker.rows[1]._template, "SecureActionButtonTemplate")
+    check("picker: Gadgetzan", picker.rows[1]:GetAttribute("item"), "item:18986")
+    check("picker: use", picker.rows[1].action:GetText(), ns.L.TIMED_USE)
+    check("picker: Everlook", picker.rows[2]:GetAttribute("item"), "item:260820")
+    check("picker: equip", picker.rows[2].action:GetText(), ns.L.TIMED_EQUIP)
+    choose()
+    check("click the timer again to close", picker:IsShown(), false)
+    choose()
+    M.Fire("BAG_UPDATE_DELAYED")
+    check("bag changes dismiss a stale choice", picker:IsShown(), false)
+    choose()
+    picker.rows[2]:GetScript("PostClick")(picker.rows[2], "LeftButton", false)
+    check("picker closes after choosing", picker:IsShown(), false)
+    items[18986] = nil
+    D.UpdateStats()
+    choose()
+    check("single trinket: confirm equip", picker:IsShown() and picker.rows[1].action:GetText(), ns.L.TIMED_EQUIP)
+    check("removed devices hidden", picker.rows[2]:IsShown(), false)
+    local oldInventory = GetInventoryItemID
+    GetInventoryItemID = function(_, slotID) if slotID == 14 then return 260820 end end
+    M.Fire("PLAYER_EQUIPMENT_CHANGED", 14)
+    check("picker closes on equipment change", picker:IsShown(), false)
+    check("equipped trinket: direct use", transport.action:IsShown() and transport.action:GetAttribute("item"), "item:260820")
+    GetInventoryItemID = oldInventory
+    items[18986], items[260820], itemCDs[260820] = 1, 1, 14400
+    D.UpdateStats()
+    check("only the second device reports a cooldown", transport.text:GetText(), "3h 58m")
+    check("devices share one profession entry", #T.For("ENGINEERING"), 1)
+    hoverSlot(7)
+    g:GetScript("OnEnter")(g)
+    local lines = GameTooltip._lines
+    check("shared timer: heading, carried devices and hint", #lines, 4)
+    check("shared timer: heading", lines[1]:find(ns.L.TIMED_TRANSPORTERS, 1, true) ~= nil, true)
+    check("shared timer: regular device", lines[2], "|TICON18986:16|t Item 18986")
+    check("shared timer: trinket", lines[3], "|TICON260820:16|t Item 260820")
+    check("shared timer: picker hint", lines[4], ns.L.TIMED_CLICK_PICK)
+    check("shared timer: no recipe", T.Open(T.LIST[7]), false)
+    g:GetScript("OnLeave")(g)
+    items[260820], items[18986], items[260823] = nil, nil, 1
+    M.state.serverTime = M.state.serverTime + 60
+    check("device swap keeps the shared end", T.EntryLeft(T.LIST[7]), 14220)
+    M.state.combat = true
+    choose()
+    check("picker blocked in combat", picker:IsShown(), false)
+    D.UpdateStats()
+    check("no new direct action in combat", transport.action:IsShown(), false)
+    M.state.serverTime = M.state.serverTime + 60
+    check("shared end counts down in combat", T.EntryLeft(T.LIST[7]), 14160)
+    M.state.combat = nil
+    D.UpdateVisibility()
+    check("secure action updated after combat", transport.action:IsShown() and transport.action:GetAttribute("item"), "item:260823")
+    items[238781], items[287960], itemCDs[287960] = 1, 1, 300
+    D.UpdateStats()
+    check("New Avalon has own button", g.slots[8].action:GetAttribute("item"), "item:238781")
+    check("wormhole has own button", g.slots[9].action:GetAttribute("item"), "item:287960")
+    local devices = T.For("ENGINEERING")
+    check("independent timers alongside shared timer", #devices, 3)
+    check("New Avalon ready independently", devices[2].left, 0)
+    check("wormhole independent cooldown", devices[3].left, 180)
+    items[260823], items[238781], items[287960] = nil, nil, nil
+    D.UpdateStats()
+    check("no device left: running timer hidden", transport.icon:IsShown(), false)
+    check("no invisible click target", transport.action:IsShown(), false)
+    check("no devices left in profession tooltip", #T.For("ENGINEERING"), 0)
+    C_Container.GetItemCooldown = function() return 0, 0 end
     GetCursorPosition = realCursor
     issecretvalue = function(v) return v == 999 end
     check("secret: unknown", T.Left(999, 5), nil)
